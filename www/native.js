@@ -221,10 +221,10 @@ const db = { doc: docRef, collection: p=>colRef(p) };
 const user = { id: async()=>"local", can: async()=>true, canEdit: async()=>true, isOwner: async()=>true };
 
 /* ---------------- BGG (vía HTTP nativo, sin bloqueo CORS) ---------------- */
-async function httpGet(url){
+async function httpGet(url, accept){
   const H = P.CapacitorHttp;
-  if(H){ const r = await H.get({url, headers:{"Accept":"text/html,application/json"}, responseType:"text"}); return {status:r.status, text: typeof r.data==="string"? r.data : JSON.stringify(r.data)}; }
-  const r = await fetch(url); return {status:r.status, text: await r.text()};
+  if(H){ const r = await H.get({url, headers:{"Accept": accept||"text/html"}, responseType:"text"}); return {status:r.status, text: typeof r.data==="string"? r.data : JSON.stringify(r.data)}; }
+  const r = await fetch(url,{headers:{"Accept":accept||"text/html"}}); return {status:r.status, text: await r.text()};
 }
 async function bggCollection(username, onMsg){
   const u = encodeURIComponent(username.trim());
@@ -242,13 +242,27 @@ async function bggCollection(username, onMsg){
   let i=0, done=0;
   async function worker(){ while(i<out.length){ const g=out[i++]; try{
     const x = await httpGet("https://api.geekdo.com/api/geekitems?objectid="+g.bggId+"&objecttype=thing");
-    const it = JSON.parse(x.text).item; g.minJ=Number(it.minplayers)||null; g.maxJ=Number(it.maxplayers)||null; g.tiempo=Number(it.maxplaytime)||Number(it.minplaytime)||null;
+    const it = JSON.parse(x.text).item; const im=(it.images||{}).previewthumb||it.imageurl||""; g.img=/pic1657689/.test(im)?"":im; g.minJ=Number(it.minplayers)||null; g.maxJ=Number(it.maxplayers)||null; g.tiempo=Number(it.maxplaytime)||Number(it.minplaytime)||null;
     if(it.subtype==="boardgameexpansion") g.expansion=true;
   }catch(e){} done++; onMsg && onMsg("Completando datos "+done+" de "+out.length); } }
   await Promise.all([worker(),worker(),worker(),worker()]);
   return out;
 }
-window.MLBgg = { collection: bggCollection };
+async function bggItem(id){
+  const x = await httpGet("https://api.geekdo.com/api/geekitems?objectid="+encodeURIComponent(id)+"&objecttype=thing", "application/json");
+  const it = JSON.parse(x.text).item || {};
+  const im = (it.images||{}).previewthumb || it.imageurl || "";
+  return { img: /pic1657689/.test(im)? "" : im, minJ:Number(it.minplayers)||null, maxJ:Number(it.maxplayers)||null,
+           tiempo:Number(it.maxplaytime)||Number(it.minplaytime)||null, anio:Number(it.yearpublished)||null, expansion: it.subtype==="boardgameexpansion" };
+}
+async function bggSearch(name){
+  const x = await httpGet("https://boardgamegeek.com/search/boardgame?q="+encodeURIComponent(name)+"&nosession=1&showcount=5", "application/json");
+  const items = (JSON.parse(x.text).items||[]);
+  const n = s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const exact = items.find(i=>n(i.name)===n(name));
+  return (exact||items[0]||{}).objectid || null;
+}
+window.MLBgg = { collection: bggCollection, item: bggItem, search: bggSearch };
 
 /* ---------------- enlaces externos y compartir ---------------- */
 document.addEventListener("click", e=>{

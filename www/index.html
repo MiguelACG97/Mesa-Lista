@@ -109,7 +109,7 @@ textarea.input{min-height:120px;resize:vertical}
 /* mis juegos (explicaciones guardadas) */
 .lib{display:grid;gap:8px}
 .libitem{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:2px solid var(--edge);background:var(--card);box-shadow:var(--lift);cursor:pointer;text-align:left;width:100%}
-.libitem .av,.gcard .av,.pick .av{border-radius:50%;border:2px solid var(--edge);display:grid;place-items:center;font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:800;color:#fff;flex:none}
+.libitem .av,.gcard .av,.pick .av,.cover.letter{border-radius:50%;border:2px solid var(--edge);display:grid;place-items:center;font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:800;color:#fff;flex:none}
 .libitem .av{width:42px;height:42px;font-size:18px}
 .libitem b{display:block}
 .libitem span{font-size:13px;color:var(--muted)}
@@ -191,6 +191,16 @@ textarea.input{min-height:120px;resize:vertical}
 .colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
 .gcard{background:var(--card);border:2px solid var(--edge);border-radius:10px;padding:12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:var(--lift);width:100%}
 .gcard:active{transform:translateY(3px);box-shadow:none}
+.gcard{padding:0!important;overflow:hidden;gap:0!important}
+.gcard .cover{aspect-ratio:1/1;background:var(--well);border-bottom:2px solid var(--edge);display:grid;place-items:center;overflow:hidden}
+.gcard .cover img{width:100%;height:100%;object-fit:contain;display:block}
+.cover.letter{color:#fff;font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:800;font-size:52px}
+.gcard .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.thumbcover{width:44px;height:44px;border-radius:8px;border:2px solid var(--edge);object-fit:cover;flex:none;background:var(--well)}
+.rhead .titlerow{display:flex;gap:14px;align-items:flex-start;margin:18px 18px 0}
+.rhead .titlerow h2{margin:0!important;flex:1}
+.rhead .titlerow img{width:84px;height:84px;object-fit:contain;border-radius:8px;border:2px solid var(--edge);background:var(--well);flex:none}
+.modalcover{width:100%;max-height:240px;object-fit:contain;border-radius:10px;background:var(--well);border:2px solid var(--edge)}
 .gcard .top{display:flex;gap:10px;align-items:center}
 .gcard .av{width:38px;height:38px;font-size:16px}
 .gcard b{font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -753,6 +763,9 @@ $("#btnGo").addEventListener("click", generate);
 function renderResult(){
   const g=state.game;
   $("#rTitle").textContent=str(g.titulo);
+  { const cj=findGame(str(g.titulo)); const rt=$("#rTitle"); let row=rt.parentElement.classList.contains("titlerow")? rt.parentElement : null;
+    if(!row){ row=el("div","titlerow"); rt.replaceWith(row); row.append(rt); }
+    row.querySelectorAll("img").forEach(x=>x.remove()); if(hasImg(cj)) row.append(coverImg(cj)); }
   const pills=$("#rPills"); pills.textContent="";
   if(g.jugadores) pills.append(el("span","pill",str(g.jugadores)+" jugadores"));
   if(g.duracion) pills.append(el("span","pill",str(g.duracion)));
@@ -1082,7 +1095,7 @@ async function loadLibrary(){
   if(!items.length){ box.append(el("p","note","Aquí aparecerán los juegos que expliques, para volver a ellos cuando queráis.")); return; }
   items.forEach(it=>{
     const b=el("div","libitem"); b.setAttribute("role","button"); b.tabIndex=0;
-    const av=el("div","av",(it.titulo||"?").trim().charAt(0).toUpperCase()); av.style.background=colorFor(it.titulo||"?");
+    const av=smallAv(it.titulo, findGame(it.titulo||""));
     const info=el("div"); info.append(el("b",null,it.titulo||"Juego"));
     let meta=""; try{ const g=JSON.parse(it.datos); meta=((STYLES[(g._meta||{}).estilo]||{}).label||"")+", "; }catch(e){}
     info.append(el("span",null, meta + new Date(it.creado||Date.now()).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"})));
@@ -1129,7 +1142,7 @@ async function colLoad(){
     lsSet("mesalista_col", got); lsSet("ml_seed_hecho",true);
   }
   col.juegos=Array.isArray(got)? got : []; col.loaded=true;
-  renderCol();
+  renderCol(); setTimeout(fillCovers, 800);
 }
 let colSaving=Promise.resolve(), colTimer=null;
 function colSave(){
@@ -1148,7 +1161,7 @@ function addGames(list){
   for(const g of list){
     if(!g.nombre || !String(g.nombre).trim()) continue;
     const ex=findGame(g.nombre);
-    if(ex){ dup++; ["anio","minJ","maxJ","tiempo","edad","bggId"].forEach(k=>{ if(ex[k]==null && g[k]!=null) ex[k]=g[k]; }); continue; }
+    if(ex){ dup++; ["anio","minJ","maxJ","tiempo","edad","bggId","img"].forEach(k=>{ if(ex[k]==null && g[k]!=null) ex[k]=g[k]; }); continue; }
     col.juegos.push(Object.assign({id:newId(), añadido:Date.now()}, g, {nombre:String(g.nombre).trim()}));
     added++;
   }
@@ -1169,6 +1182,25 @@ $("#btnAddCol").onclick=()=>{
   toast("Añadido a tu colección"); updateAddColBtn();
 };
 
+function hasImg(j){ return j && j.img && !/pic1657689/.test(j.img); }
+function coverImg(j, cls){ const im=el("img",cls); im.src=j.img; im.alt="Portada de "+j.nombre; im.loading="lazy"; im.referrerPolicy="no-referrer"; im.onerror=()=>{ im.remove(); }; return im; }
+function smallAv(name, j){ if(hasImg(j)) return coverImg(j,"thumbcover"); const av=el("div","av",String(name||"?").trim().charAt(0).toUpperCase()); av.style.background=colorFor(name||"?"); return av; }
+let coversRunning=false;
+async function fillCovers(){
+  if(coversRunning || !window.MLBgg || !MLBgg.item) return;
+  const todo=col.juegos.filter(j=>j.img===undefined); if(!todo.length) return;
+  coversRunning=true; let i=0, n=0;
+  async function w(){ while(i<todo.length){ const j=todo[i++];
+    try{
+      if(!j.bggId){ const id=await MLBgg.search(j.nombre); if(id) j.bggId=id; }
+      if(j.bggId){ const it=await MLBgg.item(j.bggId); j.img=it.img||""; ["minJ","maxJ","tiempo","anio"].forEach(k=>{ if(j[k]==null && it[k]!=null) j[k]=it[k]; }); }
+      else j.img="";
+    }catch(e){ /* se reintenta en la próxima apertura */ }
+    if(++n%12===0){ lsSet("mesalista_col", col.juegos); renderCol(); }
+  } }
+  await Promise.all([w(),w(),w(),w()]);
+  coversRunning=false; colSave();
+}
 function fmtPlayers(j){ if(j.minJ&&j.maxJ) return j.minJ===j.maxJ? j.minJ+"" : j.minJ+"–"+j.maxJ; return j.minJ||j.maxJ||""; }
 function renderCol(){
   const n=col.juegos.length;
@@ -1193,15 +1225,16 @@ function renderCol(){
   if(!list.length){ grid.append(el("p","note","No hay juegos con ese filtro.")); }
   list.forEach(j=>{
     const c=el("button","gcard");
-    const top=el("div","top"); const av=el("div","av",j.nombre.charAt(0).toUpperCase()); av.style.background=colorFor(j.nombre);
-    top.append(av, el("b",null,j.nombre)); c.append(top);
+    const cv=el("div","cover"); if(hasImg(j)) cv.append(coverImg(j)); else { cv.classList.add("letter"); cv.textContent=j.nombre.charAt(0).toUpperCase(); cv.style.background=colorFor(j.nombre); }
+    c.append(cv); const bd=el("div","body"); c.append(bd);
+    bd.append(el("b",null,j.nombre));
     const meta=el("div","meta"); const p=fmtPlayers(j);
     if(p) meta.append(el("span",null,p+" jug.")); if(j.tiempo) meta.append(el("span",null,j.tiempo+" min")); if(j.anio) meta.append(el("span",null,j.anio));
-    c.append(meta);
+    bd.append(meta);
     const tags=el("div","row"); tags.style.gap="6px";
     if(j.explicadoId) tags.append(el("span","tag","Explicado"));
     if(j.fav) tags.append(el("span","tag fav","Favorito"));
-    if(tags.childNodes.length) c.append(tags);
+    if(tags.childNodes.length) bd.append(tags);
     c.onclick=()=>openGameModal(j);
     grid.append(c);
   });
@@ -1220,7 +1253,8 @@ function numInput(label, val, ph){ const d=el("div"); const l=el("label","lbl",l
 function openGameModal(j){
   const isNew=!j; j = j || {nombre:""};
   const {m,c}=modal();
-  c.append(el("h2",null,isNew?"Añadir juego":j.nombre)); c.firstChild.style.fontSize="22px";
+  if(!isNew && hasImg(j)) c.append(coverImg(j,"modalcover"));
+  const ttl=el("h2",null,isNew?"Añadir juego":j.nombre); ttl.style.fontSize="22px"; c.append(ttl);
   const nameBox=el("div"); const nl=el("label","lbl","Nombre"); const ni=el("input","input"); ni.value=j.nombre||""; nameBox.append(nl,ni); c.append(nameBox);
   const g3=el("div","grid3"); const a=numInput("Mín. jug.",j.minJ,"2"), b=numInput("Máx. jug.",j.maxJ,"4"), t=numInput("Minutos",j.tiempo,"45"); g3.append(a.d,b.d,t.d); c.append(g3);
   const notesBox=el("div"); const nl2=el("label","lbl","Notas"); const nt=el("input","input"); nt.placeholder="Ej.: le falta una carta, prestado a Juan…"; nt.value=j.notas||""; notesBox.append(nl2,nt); c.append(notesBox);
@@ -1420,7 +1454,7 @@ $("#btnPick").onclick=async()=>{
   if(!cand.length){ out.append(el("p","note","Ningún juego de tu colección encaja con eso. Prueba a cambiar el tiempo o los jugadores.")); return; }
   const renderPicks=(picks)=>{
     out.textContent="";
-    picks.forEach(pk=>{ const j=pk.j; const d=el("div","pick"); const av=el("div","av",j.nombre.charAt(0).toUpperCase()); av.style.background=colorFor(j.nombre);
+    picks.forEach(pk=>{ const j=pk.j; const d=el("div","pick"); const av=smallAv(j.nombre, j); if(av.tagName==="IMG"){ av.style.width="56px"; av.style.height="56px"; av.style.objectFit="contain"; }
       const info=el("div"); info.style.flex="1"; info.append(el("b",null,j.nombre));
       const meta=[]; if(fmtPlayers(j)) meta.push(fmtPlayers(j)+" jug."); if(j.tiempo) meta.push(j.tiempo+" min"); if(j.explicadoId) meta.push("ya explicado");
       info.append(el("p",null,(pk.why? pk.why+" ":"")+(meta.length? "("+meta.join(", ")+")":"")));
