@@ -30,6 +30,9 @@ h1,h2,h3{font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:
 .wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom))}
 .gear{width:44px;height:44px;border-radius:50%;border:2px solid var(--on-felt-muted);background:transparent;color:var(--on-felt);font-size:20px;cursor:pointer}
 .srclist{margin:8px 0 0;padding-left:18px;font-size:14px}
+.pbgg{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:6px 12px;border-radius:8px;background:#3F3A60;color:#fff!important;font-weight:800;text-decoration:none;font-size:14px}
+.pbgg::before{content:"";width:14px;height:14px;border-radius:3px;background:#FF5100}
+.colfoot{text-align:center;margin-top:14px}
 .srclist a{color:var(--blue);font-weight:600;word-break:break-word}
 .stack>*+*{margin-top:14px}
 .spacer{flex:1}
@@ -285,6 +288,7 @@ textarea.input{min-height:120px;resize:vertical}
         <button class="chip" data-f="fav" aria-pressed="false">Favoritos</button>
       </div>
       <div class="colgrid" id="colGrid"></div>
+      <div class="colfoot"><a class="pbgg" href="https://boardgamegeek.com" target="_blank">Powered by BGG</a></div>
     </section>
   </main>
 
@@ -631,9 +635,11 @@ async function loadRules(){
 }
 async function findRules(name){
   const n=norm(name); if(!n) return null;
-  const all=await loadRules();
-  return all.find(r=>[r.nombre].concat(arr(r.alias)).some(a=>norm(a)===n)) ||
-         all.find(r=>[r.nombre].concat(arr(r.alias)).some(a=>{ const m=norm(a); return m.length>3 && (n.startsWith(m+" ")||m.startsWith(n+" ")); })) || null;
+  const all=(await loadRules()).slice().sort((a,b)=>(/^pdf/.test(b.origen||"")?1:0)-(/^pdf/.test(a.origen||"")?1:0));
+  const cj=findGame(name); const keys=[n].concat(cj? [cj.nombre].concat(arr(cj.alias)).map(norm) : []);
+  const names=r=>[r.nombre].concat(arr(r.alias)).map(norm);
+  return all.find(r=>names(r).some(a=>keys.includes(a))) ||
+         all.find(r=>names(r).some(m=>m.length>3 && (n.startsWith(m+" ")||m.startsWith(n+" ")))) || null;
 }
 async function generate(){
   const err=$("#homeErr"); err.classList.add("hidden");
@@ -652,10 +658,11 @@ async function generate(){
   let notesBox="";
   try{
     if(state.src==="pdf"){
-      $("#loadTitle").textContent="Abriendo el PDF…";
-      const r=await readPdf(state.pdf, m=>$("#loadMsg").textContent=m);
-      text=r.text; images=r.images; srcLabel = r.scanned ? ("PDF escaneado ("+Math.min(r.total,12)+" de "+r.total+" págs.)") : "PDF del reglamento";
       $("#loadTitle").textContent="Leyendo el manual…";
+      const off=await rulesFromPdf(state.pdf, name, state.pdf.name, m=>$("#loadMsg").textContent=m);
+      stopLoadingMsgs(); lsSet("ml_ultimo_estilo", state.style);
+      await explainWithRules(off, {estilo:state.style, jugadoresMesa:$("#players").value});
+      return;
     }
     let maxImgs=20;
     if(images.length){
@@ -680,6 +687,7 @@ async function generate(){
       if(off && off.texto){ lastRulesUsed=off; boxMode=false; images=[]; text=String(off.texto); srcLabel="reglamento oficial"+(off.edicion? " ("+off.edicion+")":""); gameName=off.nombre||gameName; $("#loadTitle").textContent="Tengo el reglamento oficial de «"+gameName+"». Preparando la explicación…"; }
     }
     const g = await askGame({name:gameName, text, images, boxMode, boxText:notesBox, style:state.style, players:$("#players").value, notes:$("#notes").value.trim()});
+    lsSet("ml_ultimo_estilo", state.style);
     g._meta = {estilo:state.style, fuente:srcLabel, pedirManual: /conocimiento de la IA/.test(srcLabel), jugadoresMesa:$("#players").value, creado:Date.now()};
     g._fuenteTexto = text ? text.slice(0,60000) : "";
     if(lastRulesUsed && /reglamento oficial/.test(srcLabel)) g._fuentesReglas = arr(lastRulesUsed.fuentes).slice(0,8);
@@ -796,16 +804,94 @@ function manualUpgradeCard(g){
   c.lastChild.style.fontSize="18px";
   c.append(el("p",null,"No he encontrado el reglamento oficial en internet, así que esta explicación sale de lo que la IA sabe del juego."));
   const again=el("button","btn small","Buscar el reglamento otra vez"); again.onclick=async()=>{ again.disabled=true; again.textContent="Buscando…"; const off=await searchRules(str(g.titulo)).catch(()=>null); if(off) upgradeWithRules(off); else { again.disabled=false; again.textContent="No lo encuentro. Probar otra vez"; } }; c.append(again);
-  c.append(el("p","note","O, si ya tienes el PDF del reglamento, súbelo tú:"));
+  c.append(el("p","note","O tráelo de BGG o súbelo tú:"));
   const cj=findGame(str(g.titulo)); const L=bggLinks(str(g.titulo), cj&&cj.bggId);
   const row=el("div","row");
-  row.append(extLink("Abrir en BGG", L.bgg), extLink("Buscar el PDF en la web", L.web));
+  const bb=el("button","btn small teal","Manual desde BGG"); bb.onclick=()=>openBggManual(str(g.titulo));
+  row.append(bb, extLink("Buscar el PDF en la web", L.web));
   const lab=el("label","btn small primary","Subir el PDF"); const fi=el("input"); fi.type="file"; fi.accept="application/pdf,.pdf"; fi.className="hidden"; lab.append(fi); row.append(lab);
   c.append(row);
   fi.onchange=()=>{ const f=fi.files[0]; if(f) upgradeWithPdf(f); };
   findRules(str(g.titulo)).then(off=>{ if(off && off.texto && state.game===g) upgradeWithRules(off); });
   return c;
 }
+const MAXPDF=18*1024*1024;
+async function rulesFromPdf(blob, hintName, fileName, onMsg){
+  const cj=hintName? findGame(hintName) : null;
+  const instr="Este documento es el REGLAMENTO de un juego de mesa"+(hintName? " (debería ser «"+hintName+"»"+(cj&&cj.nombre!==hintName? ", nombre original «"+cj.nombre+"»":"")+")":"")+". "+
+    "Léelo entero, incluidos ejemplos, tablas, iconos y recuadros. Escribe en español un reglamento COMPLETO y FIEL. La primera línea debe ser «JUEGO: <nombre comercial del juego>» y la segunda «EDICIÓN: <editorial e idioma del documento>». "+
+    "Después, estos apartados: Objetivo; Componentes; Preparación (con los cambios según el número de jugadores); Desarrollo del turno; Acciones, cartas y casillas especiales; Fin de la partida; Puntuación y desempates; Variantes; Aclaraciones y casos especiales del propio manual. "+
+    "No inventes nada que no esté en el documento. Si el documento no es un reglamento de juego, responde solo: NO_ES_REGLAMENTO.";
+  let t="";
+  if(blob.size<=MAXPDF){ onMsg&&onMsg("La IA está leyendo el manual entero"); t=(await sample(instr,{pdf:blob})).text||""; }
+  else { const r=await readPdf(blob, onMsg); const imgs=(r.images||[]).slice(0,12);
+    t=(await sample(instr+(r.text? "\n\nTEXTO DEL DOCUMENTO:\n"+r.text.slice(0,120000) : ""), imgs.length? {images:imgs}:{})).text||""; }
+  t=t.trim();
+  if(!t || /^NO_ES_REGLAMENTO/i.test(t)) throw Object.assign(new Error("No parece un reglamento"),{code:"no_rules"});
+  const juego=((t.match(/^\s*\**JUEGO:?\**\s*(.+)$/im)||[])[1]||"").replace(/[*_#]/g,"").trim();
+  const ed=((t.match(/^\s*\**EDICI[OÓ]N:?\**\s*(.+)$/im)||[])[1]||"").replace(/[*_#]/g,"").trim();
+  const own = (hintName? findGame(hintName):null) || (juego? findGame(juego):null);
+  const nombre = own? own.nombre : (hintName||juego||"Juego");
+  const doc={nombre, alias:[nombre, hintName, juego].concat(own? arr(own.alias):[]).filter(Boolean), texto:t.slice(0,60000),
+    fuentes:[{titulo:"Manual en PDF"+(fileName? ": "+fileName:""), url:""}], edicion:ed, origen:"pdf", actualizado:Date.now()};
+  try{ await db.collection("reglas").doc(slug(nombre)).set(doc); }catch(e){}
+  rulesCache=null;
+  return doc;
+}
+async function explainWithRules(off, base){
+  base=base||{};
+  const estilo=base.estilo||lsGet("ml_ultimo_estilo")||"rapida";
+  const g=await askGame({name:off.nombre, text:String(off.texto), images:[], style:estilo, players:base.jugadoresMesa||"", notes:""});
+  g._meta=Object.assign({}, base, {estilo, fuente:"reglamento oficial"+(off.origen==="pdf"? " (PDF)":"")+(off.edicion? " · "+off.edicion:""), creado:Date.now()});
+  g._fuenteTexto=String(off.texto).slice(0,60000); g._fuentesReglas=arr(off.fuentes).slice(0,8);
+  if(!g.titulo) g.titulo=off.nombre;
+  state.game=g; state.docId=null; state.chat=[]; renderResult(); show("#vRes"); saveGame();
+  return g;
+}
+function bggFilesUrl(name){ const cj=findGame(name); return cj&&cj.bggId ? "https://boardgamegeek.com/boardgame/"+encodeURIComponent(cj.bggId)+"/x/files" : bggLinks(name).bgg; }
+function openBggManual(name){
+  const cj=findGame(name); const nombre=cj? cj.nombre : name;
+  lsSet("ml_esperando_manual",{nombre, ts:Date.now()});
+  const {m,c}=modal();
+  c.append(el("h2",null,"Manual de «"+nombre+"» desde BGG")); c.firstChild.style.fontSize="20px";
+  const ol=el("ol"); ol.style.cssText="margin:0;padding-left:20px";
+  ["Pulsa «Abrir archivos en BGG». Si te lo pide, inicia sesión con tu cuenta de BGG.",
+   "Busca el reglamento (mejor en español: «Reglas», «Reglamento», «Rules ES») y descárgalo.",
+   "Abre la descarga y pulsa Compartir → Mesa Lista. También puedes volver aquí y pulsar «Ya lo tengo»."].forEach(s=>ol.append(el("li",null,s)));
+  c.append(ol);
+  const go=extLink("Abrir archivos en BGG", bggFilesUrl(name), "btn primary block"); c.append(go);
+  const lab=el("label","btn block","Ya lo tengo: elegir el PDF"); const fi=el("input"); fi.type="file"; fi.accept="application/pdf,.pdf"; fi.className="hidden"; lab.append(fi); c.append(lab);
+  fi.onchange=()=>{ const f=fi.files[0]; if(f){ m.remove(); handleIncomingPdf(f, f.name); } };
+  const close=el("button","btn small","Cerrar"); close.onclick=()=>m.remove(); c.append(close);
+}
+async function handleIncomingPdf(blob, fileName){
+  const pend=lsGet("ml_esperando_manual");
+  let hint = pend && Date.now()-pend.ts < 6*3600*1000 ? pend.nombre : "";
+  if(!hint && state.game && !$("#vRes").classList.contains("hidden")) hint=str(state.game.titulo);
+  if(!MLAjustes.get().key){ openSettings(true); return; }
+  const base = state.game && hint && norm(str(state.game.titulo))===norm(hint) ? (state.game._meta||{}) : {};
+  stopTts(); show("#vLoad"); $("#loadTitle").textContent= hint? "Leyendo el manual de «"+hint+"»…" : "Leyendo el manual…"; startLoadingMsgs();
+  try{
+    const off=await rulesFromPdf(blob, hint, fileName, msg=>$("#loadMsg").textContent=msg);
+    lsSet("ml_esperando_manual", null);
+    $("#loadTitle").textContent="Preparando la explicación de «"+off.nombre+"»…";
+    await explainWithRules(off, base);
+    toast("Manual guardado: la próxima vez se usará solo");
+  }catch(e){
+    console.error(e); show("#vHome");
+    toast(e&&e.code==="no_rules" ? "Ese PDF no parece un reglamento" : e&&e.code==="rate_limited" ? "Límite de Gemini: espera un minuto" : "No he podido leer ese PDF");
+  }finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
+}
+function handleShared(item){
+  if(!item || item._done) return; item._done=true;
+  const pdf=item.files.find(f=>/pdf/.test(f.mime)||/\.pdf$/i.test(f.name));
+  if(pdf) return handleIncomingPdf(pdf.blob, pdf.name);
+  const imgs=item.files.filter(f=>/^image\//.test(f.mime));
+  if(imgs.length){ show("#vHome"); $("#srcSeg").querySelector('[data-src="caja"]').click();
+    Promise.all(imgs.slice(0,4).map(f=>shrink(f.blob,1800,.85))).then(bs=>{ bs.forEach(b=>state.boxPhotos.push({blob:b,url:URL.createObjectURL(b)})); renderBoxThumbs(); toast("Foto recibida: pulsa «Crear explicación»"); }); }
+}
+window.addEventListener("ml-shared", e=>handleShared(e.detail));
+setTimeout(()=>{ (window._mlShared||[]).forEach(handleShared); }, 600);
 async function upgradeWithRules(off){
   const old=state.game; if(!sample) return;
   show("#vLoad"); $("#loadTitle").textContent="Ya tengo el reglamento oficial. Rehaciendo la explicación…"; startLoadingMsgs();
@@ -819,7 +905,8 @@ async function upgradeWithRules(off){
   finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
 }
 async function upgradeWithPdf(file){
-  const old=state.game; if(!sample) return toast("La IA no está disponible aquí");
+  lsSet("ml_esperando_manual",{nombre:str(state.game.titulo), ts:Date.now()}); return handleIncomingPdf(file, file.name);
+  const old=state.game;
   show("#vLoad"); $("#loadTitle").textContent="Leyendo el reglamento oficial…"; startLoadingMsgs();
   try{
     const r=await readPdf(file, m=>$("#loadMsg").textContent=m);
@@ -836,7 +923,8 @@ function renderExp(){
   const fuente=((g._meta||{}).fuente||"");
   if(/conocimiento de la IA/.test(fuente)) box.append(manualUpgradeCard(g));
   else if(/reglamento oficial/.test(fuente)){ const n=el("div","card"); n.style.background="var(--green-soft)"; n.append(el("b",null,"Explicada con el reglamento oficial."));
-    const fs=arr(g._fuentesReglas); if(fs.length){ n.append(el("p","note","Fuentes consultadas:")); n.lastChild.style.margin="6px 0 0"; const ul=el("ul","srclist"); fs.forEach(f=>{ const li=el("li"); const a=el("a",null,f.titulo||f.url); if(/^https:\/\//.test(f.url||"")){ a.href=f.url; a.target="_blank"; } li.append(a); ul.append(li); }); n.append(ul); }
+    const fs=arr(g._fuentesReglas); if(fs.length){ n.append(el("p","note","Fuentes consultadas:")); n.lastChild.style.margin="6px 0 0"; const ul=el("ul","srclist"); fs.forEach(f=>{ const li=el("li"); if(/^https:\/\//.test(f.url||"")){ const a=el("a",null,f.titulo||f.url); a.href=f.url; a.target="_blank"; li.append(a); } else li.textContent=f.titulo||""; ul.append(li); }); n.append(ul); }
+    if(!/PDF/.test(fuente)){ const bb=el("button","btn small","Prefiero el manual de BGG"); bb.style.marginTop="10px"; bb.onclick=()=>openBggManual(str(g.titulo)); n.append(bb); }
     box.append(n); }
   if(g.objetivo){ const s=section("green","Cómo se gana"); s.append(el("p",null,str(g.objetivo))); box.append(s); }
   const comp=arr(g.componentes);
@@ -1183,7 +1271,7 @@ $("#btnAddCol").onclick=()=>{
 };
 
 function hasImg(j){ return j && j.img && !/pic1657689/.test(j.img); }
-function coverImg(j, cls){ const im=el("img",cls); im.src=j.img; im.alt="Portada de "+j.nombre; im.loading="lazy"; im.referrerPolicy="no-referrer"; im.onerror=()=>{ im.remove(); }; return im; }
+function coverImg(j, cls){ const im=el("img",cls); im.src=j.img; im.alt="Portada de "+j.nombre; im.loading="lazy"; im.referrerPolicy="no-referrer"; im.onerror=()=>{ im.remove(); if(j.img && !j._imgRetry){ j._imgRetry=true; delete j.img; setTimeout(fillCovers,500); } }; return im; }
 function smallAv(name, j){ if(hasImg(j)) return coverImg(j,"thumbcover"); const av=el("div","av",String(name||"?").trim().charAt(0).toUpperCase()); av.style.background=colorFor(name||"?"); return av; }
 let coversRunning=false;
 async function fillCovers(){
@@ -1259,7 +1347,7 @@ function openGameModal(j){
   const g3=el("div","grid3"); const a=numInput("Mín. jug.",j.minJ,"2"), b=numInput("Máx. jug.",j.maxJ,"4"), t=numInput("Minutos",j.tiempo,"45"); g3.append(a.d,b.d,t.d); c.append(g3);
   const notesBox=el("div"); const nl2=el("label","lbl","Notas"); const nt=el("input","input"); nt.placeholder="Ej.: le falta una carta, prestado a Juan…"; nt.value=j.notas||""; notesBox.append(nl2,nt); c.append(notesBox);
   const favL=el("label"); favL.style.cssText="display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer"; const fav=el("input"); fav.type="checkbox"; fav.checked=!!j.fav; fav.style.cssText="width:20px;height:20px;accent-color:var(--yellow)"; favL.append(fav, document.createTextNode("Favorito")); c.append(favL);
-  if(!isNew){ const L=bggLinks(j.nombre, j.bggId); const r=el("div","row"); r.append(extLink("Manual en BGG", L.bgg), extLink("Buscar reglas en la web", L.web)); c.append(r); }
+  if(!isNew){ const L=bggLinks(j.nombre, j.bggId); const r=el("div","row"); const mb=el("button","btn small teal","Manual desde BGG"); mb.onclick=()=>{ m.remove(); openBggManual(j.nombre); }; r.append(mb, extLink("Ficha en BGG", j.bggId? "https://boardgamegeek.com/boardgame/"+encodeURIComponent(j.bggId) : L.bgg)); c.append(r); }
   const ai=el("button","btn small","Completar jugadores y duración con IA"); if(!sample) ai.classList.add("hidden");
   ai.onclick=async()=>{ if(!ni.value.trim()) return toast("Escribe el nombre"); ai.disabled=true; ai.textContent="Buscando…";
     try{ const r=await enrich([{nombre:ni.value.trim()}]); const x=r[0]||{}; if(x.minJ) a.i.value=x.minJ; if(x.maxJ) b.i.value=x.maxJ; if(x.tiempo) t.i.value=x.tiempo; if(x.nombre) ni.value=x.nombre; j._anio=x.anio; }
@@ -1502,6 +1590,13 @@ function openSettings(first){
     catch(e){ st.textContent=(e&&e.message)||"No he podido comprobar la clave."; }
     save.disabled=false; };
   row.append(close, el("span","spacer"), save); c.append(row);
+  // BGG
+  const bgg=el("div","stack"); bgg.style.borderTop="2px solid var(--line)"; bgg.style.paddingTop="12px";
+  bgg.append(el("b",null,"BoardGameGeek (opcional)"), el("p","note","Si BGG te ha dado un token de su API oficial (boardgamegeek.com/applications), pégalo aquí. La app lo usará para tu colección, portadas y datos de los juegos."));
+  const bt=el("input","input"); bt.type="password"; bt.autocomplete="off"; bt.placeholder="Token de la API de BGG"; bt.value=MLAjustes.get().bggToken||"";
+  const bu=el("input","input"); bu.placeholder="Tu usuario de BGG"; bu.value=MLAjustes.get().bggUser||(window.SEED_COLECCION||{}).usuario||""; bu.autocapitalize="off";
+  const bs=el("button","btn small","Guardar BGG"); bs.onclick=()=>{ MLAjustes.set({bggToken:bt.value.trim(), bggUser:bu.value.trim()}); toast("Datos de BGG guardados"); };
+  bgg.append(bu, bt, bs); c.append(bgg);
   // copia de seguridad
   const bk=el("div","stack"); bk.style.borderTop="2px solid var(--line)"; bk.style.paddingTop="12px";
   bk.append(el("b",null,"Copia de seguridad"), el("p","note","Guarda tus explicaciones, colección y reglamentos en un texto para pasarlos a otro móvil."));
@@ -1510,7 +1605,8 @@ function openSettings(first){
   im.onclick=()=>{ const ta=el("textarea","input"); ta.placeholder="Pega aquí la copia"; const ok=el("button","btn small primary","Restaurar"); bk.append(ta,ok);
     ok.onclick=()=>{ try{ const o=JSON.parse(ta.value); Object.entries(o).forEach(([kk,v])=>localStorage.setItem(kk,v)); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); }catch(e){ toast("Esa copia no es válida"); } }; };
   r2.append(ex,im); bk.append(r2); c.append(bk);
-  c.append(el("p","note","Mesa Lista 1.0 · Datos de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));
+  const pw=el("a","pbgg","Powered by BGG"); pw.href="https://boardgamegeek.com"; pw.target="_blank"; c.append(pw);
+  c.append(el("p","note","Mesa Lista · Datos e imágenes de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));
 }
 $("#btnAjustes").onclick=()=>openSettings(false);
 

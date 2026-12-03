@@ -90,9 +90,10 @@ function parseJSON(t){
   if(a>=0 && b>a){ try{ return JSON.parse(t.slice(a,b+1)); }catch(e){} }
   throw err("bad_json","Respuesta de la IA no válida.");
 }
-async function toContents(input, images){
+async function toContents(input, images, pdf){
   let msgs = typeof input==="string" ? [{role:"user",content:input}] : input.slice();
   const contents = msgs.map(m=>({role: m.role==="assistant"?"model":"user", parts:[{text:String(m.content)}]}));
+  if(pdf){ contents[contents.length-1].parts.unshift({inline_data:{mime_type:"application/pdf", data:await blobToB64(pdf)}}); }
   if(images && images.length){
     const last = contents[contents.length-1];
     for(const b of images) last.parts.push({inline_data:{mime_type:b.type||"image/jpeg", data:await blobToB64(b)}});
@@ -100,12 +101,12 @@ async function toContents(input, images){
   return contents;
 }
 const sample = async function(input, opts={}){
-  const res = await gemini({contents: await toContents(input, opts.images)});
+  const res = await gemini({contents: await toContents(input, opts.images, opts.pdf)});
   if(opts.onText) try{ opts.onText({text:res.text, delta:res.text}); }catch(e){}
   return {text:res.text, truncated:false};
 };
 sample.json = async function(input, opts={}){
-  const res = await gemini({contents: await toContents(input, opts.images), json:true});
+  const res = await gemini({contents: await toContents(input, opts.images, opts.pdf), json:true});
   return parseJSON(res.text);
 };
 sample.limits = async ()=>({images:true});
@@ -226,7 +227,21 @@ async function httpGet(url, accept){
   if(H){ const r = await H.get({url, headers:{"Accept": accept||"text/html"}, responseType:"text"}); return {status:r.status, text: typeof r.data==="string"? r.data : JSON.stringify(r.data)}; }
   const r = await fetch(url,{headers:{"Accept":accept||"text/html"}}); return {status:r.status, text: await r.text()};
 }
+async function bggCollectionOficial(username, onMsg){
+  onMsg && onMsg("Pidiendo tu colección a BGG (API oficial)…");
+  const d=await xmlGet("collection?username="+encodeURIComponent(username.trim())+"&own=1&stats=1");
+  const er=d.querySelector("errors error message"); if(er) throw err("bgg_empty", er.textContent);
+  const out=[...d.querySelectorAll("items > item")].map(it=>{ const s=it.querySelector("stats");
+    const im=((it.querySelector("image")||it.querySelector("thumbnail")||{}).textContent||"").trim();
+    return { nombre:(it.querySelector("name")||{}).textContent.trim(), bggId:it.getAttribute("objectid"), anio:Number((it.querySelector("yearpublished")||{}).textContent)||null,
+      img: im, minJ: s? Number(s.getAttribute("minplayers"))||null : null, maxJ: s? Number(s.getAttribute("maxplayers"))||null : null,
+      tiempo: s? Number(s.getAttribute("playingtime"))||null : null, partidas:Number((it.querySelector("numplays")||{}).textContent)||0,
+      expansion: it.getAttribute("subtype")==="boardgameexpansion" }; });
+  if(!out.length) throw err("bgg_empty","Esa colección está vacía o es privada.");
+  return out;
+}
 async function bggCollection(username, onMsg){
+  if(bggToken()) return bggCollectionOficial(username, onMsg);
   const u = encodeURIComponent(username.trim());
   onMsg && onMsg("Leyendo tu colección de BGG…");
   const r = await httpGet("https://boardgamegeek.com/collection/user/"+u+"?own=1&subtype=boardgame&ff=1");
@@ -248,7 +263,36 @@ async function bggCollection(username, onMsg){
   await Promise.all([worker(),worker(),worker(),worker()]);
   return out;
 }
+function bggToken(){ return (cfg().bggToken||"").trim(); }
+async function xmlGet(path){
+  const url="https://boardgamegeek.com/xmlapi2/"+path; const H=P.CapacitorHttp; const hdr={"Authorization":"Bearer "+bggToken()};
+  for(let i=0;i<6;i++){
+    let st, tx;
+    if(H){ const r=await H.get({url, headers:hdr, responseType:"text"}); st=r.status; tx=typeof r.data==="string"? r.data : String(r.data); }
+    else { const r=await fetch(url,{headers:hdr}); st=r.status; tx=await r.text(); }
+    if(st===202 || st===429){ await new Promise(z=>setTimeout(z,2500*(i+1))); continue; }
+    if(st===401||st===403) throw err("bgg_token","El token de BGG no es válido.");
+    if(st!==200) throw err("bgg","BGG ha respondido con error "+st+".");
+    return new DOMParser().parseFromString(tx,"text/xml");
+  }
+  throw err("bgg","BGG está tardando demasiado. Prueba en un rato.");
+}
+function xmlItem(it){
+  const v=(sel)=>{ const e=it.querySelector(sel); return e? (e.getAttribute("value")||e.textContent||"").trim() : ""; };
+  const name=(it.querySelector('name[type="primary"]')||it.querySelector("name"));
+  const im=(it.querySelector("image")||it.querySelector("thumbnail")||{}).textContent||"";
+  return { bggId:it.getAttribute("id")||it.getAttribute("objectid"), nombre: name? (name.getAttribute("value")||name.textContent).trim() : "",
+    img: im.trim(), minJ:Number(v("minplayers"))||null, maxJ:Number(v("maxplayers"))||null, tiempo:Number(v("playingtime")||v("maxplaytime"))||null,
+    anio:Number(v("yearpublished"))||null, expansion: it.getAttribute("type")==="boardgameexpansion" || it.getAttribute("subtype")==="boardgameexpansion" };
+}
+async function bggItemsOficial(ids){
+  const out={};
+  for(let i=0;i<ids.length;i+=20){ const d=await xmlGet("thing?id="+ids.slice(i,i+20).join(","));
+    d.querySelectorAll("items > item").forEach(it=>{ const x=xmlItem(it); out[x.bggId]=x; }); }
+  return out;
+}
 async function bggItem(id){
+  if(bggToken()){ try{ const r=(await bggItemsOficial([id]))[id]; if(r) return r; }catch(e){ if(e.code==="bgg_token") throw e; } }
   const x = await httpGet("https://api.geekdo.com/api/geekitems?objectid="+encodeURIComponent(id)+"&objecttype=thing", "application/json");
   const it = JSON.parse(x.text).item || {};
   const im = (it.images||{}).previewthumb || it.imageurl || "";
@@ -256,6 +300,9 @@ async function bggItem(id){
            tiempo:Number(it.maxplaytime)||Number(it.minplaytime)||null, anio:Number(it.yearpublished)||null, expansion: it.subtype==="boardgameexpansion" };
 }
 async function bggSearch(name){
+  if(bggToken()){ try{ const d=await xmlGet("search?type=boardgame&query="+encodeURIComponent(name)); const items=[...d.querySelectorAll("item")];
+    const nn=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+    const ex=items.find(i=>nn((i.querySelector("name")||{getAttribute:()=>""}).getAttribute("value"))===nn(name)); const f=ex||items[0]; if(f) return f.getAttribute("id"); }catch(e){} }
   const x = await httpGet("https://boardgamegeek.com/search/boardgame?q="+encodeURIComponent(name)+"&nosession=1&showcount=5", "application/json");
   const items = (JSON.parse(x.text).items||[]);
   const n = s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
@@ -277,6 +324,25 @@ window.MLShare = async function(title, text){
   if(navigator.share){ try{ await navigator.share({title,text}); return true; }catch(e){} }
   return false;
 };
+
+/* ---------------- recibir archivos compartidos (Compartir → Mesa Lista) ---------------- */
+window._mlShared = [];
+if(P.CapacitorShareTarget){
+  P.CapacitorShareTarget.addListener("shareReceived", async ev=>{
+    const files=[];
+    for(const f of (ev.files||[])){
+      try{
+        const u = /^[a-z]+:/.test(f.uri) ? f.uri : "file://"+f.uri;
+        const r = await fetch(Cap.convertFileSrc(u)); const b = await r.blob();
+        const mime = f.mimeType && f.mimeType!=="application/octet-stream" ? f.mimeType : (/\.pdf$/i.test(f.name||"")? "application/pdf" : b.type);
+        files.push({blob:new Blob([b],{type:mime}), name:f.name||"archivo", mime});
+      }catch(e){ console.warn("share", e); }
+    }
+    const item={files, texts:ev.texts||[]};
+    window._mlShared.push(item);
+    window.dispatchEvent(new CustomEvent("ml-shared",{detail:item}));
+  });
+}
 
 /* ---------------- botón atrás de Android ---------------- */
 if(P.App && P.App.addListener){ P.App.addListener("backButton", ()=>{ const m=document.querySelector(".modal:not(.hidden)"); if(m){ if(m.id) m.classList.add("hidden"); else m.remove(); return; }

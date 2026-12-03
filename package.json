@@ -12,6 +12,7 @@
     "@capacitor/browser": "8.0.5",
     "@capacitor/core": "8.6.3",
     "@capacitor/share": "8.0.3",
+    "@capgo/capacitor-share-target": "^8.0.70",
     "pdfjs-dist": "3.11.174"
   },
   "devDependencies": {

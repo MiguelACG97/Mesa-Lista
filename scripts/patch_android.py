@@ -16,6 +16,28 @@ if "<queries>" not in m:
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
 </manifest>""")
+# Compartir → Mesa Lista (PDF del manual o fotos de la caja)
+if "android.intent.action.SEND" not in m:
+    filtros = """
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+"""
+    i = m.index("android.intent.category.LAUNCHER")
+    j = m.index("</intent-filter>", i) + len("</intent-filter>")
+    m = m[:j] + filtros + m[j:]
 if 'android:hardwareAccelerated' not in m:
     m = m.replace('<application', '<application\n        android:hardwareAccelerated="true"', 1)
 open(man, "w", encoding="utf8").write(m)
