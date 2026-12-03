@@ -1,0 +1,20 @@
+{
+  "name": "mesa-lista",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mesa Lista: explica cualquier juego de mesa en minutos",
+  "scripts": {},
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "8.0.0",
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "8.0.5",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/share": "8.0.3",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

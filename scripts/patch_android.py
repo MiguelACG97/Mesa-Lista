@@ -1,0 +1,40 @@
+"""Ajusta el proyecto Android generado por Capacitor: permisos, visibilidad de servicios de voz e icono."""
+import re, shutil, os, sys
+root = sys.argv[1] if len(sys.argv) > 1 else "android"
+man = os.path.join(root, "app/src/main/AndroidManifest.xml")
+m = open(man, encoding="utf8").read()
+perms = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
+for p in perms:
+    if p not in m:
+        m = m.replace('<uses-permission android:name="android.permission.INTERNET" />',
+                      '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="%s" />' % p)
+if "<queries>" not in m:
+    m = m.replace("</manifest>", """    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+    </queries>
+</manifest>""")
+if 'android:hardwareAccelerated' not in m:
+    m = m.replace('<application', '<application\n        android:hardwareAccelerated="true"', 1)
+open(man, "w", encoding="utf8").write(m)
+res = os.path.join(root, "app/src/main/res")
+for d in os.listdir("android-res"):
+    os.makedirs(os.path.join(res, d), exist_ok=True)
+    for f in os.listdir(os.path.join("android-res", d)):
+        shutil.copy(os.path.join("android-res", d, f), os.path.join(res, d, f))
+# nombre visible
+sx = os.path.join(res, "values/strings.xml")
+s = open(sx, encoding="utf8").read()
+s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">Mesa Lista</string>', s)
+s = re.sub(r'<string name="title_activity_main">.*?</string>', '<string name="title_activity_main">Mesa Lista</string>', s)
+open(sx, "w", encoding="utf8").write(s)
+# versión
+bg = os.path.join(root, "app/build.gradle")
+g = open(bg, encoding="utf8").read()
+run = os.environ.get("GITHUB_RUN_NUMBER", "1")
+g = re.sub(r"versionCode \d+", "versionCode " + run, g)
+g = re.sub(r'versionName "[^"]*"', 'versionName "1.0.' + run + '"', g)
+open(bg, "w", encoding="utf8").write(g)
+print("Android parcheado")

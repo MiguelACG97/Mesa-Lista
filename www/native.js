@@ -1,0 +1,275 @@
+/* Mesa Lista · capa nativa para Android (Capacitor)
+   Sustituye las capacidades de Claude por: Gemini (IA), voz de Android, dictado de Android
+   y almacenamiento en el propio móvil. Expone window.claude.use(nombre) con la misma forma. */
+(function(){
+"use strict";
+const Cap = window.Capacitor || null;
+const P = (Cap && Cap.Plugins) || {};
+const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+
+/* ---------------- ajustes ---------------- */
+const CFG_KEY = "ml_ajustes";
+function cfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); }catch(e){ return {}; } }
+function setCfg(o){ const c=Object.assign(cfg(),o); try{ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }catch(e){} return c; }
+window.MLAjustes = { get:cfg, set:setCfg };
+
+/* ---------------- Gemini ---------------- */
+const API = "https://generativelanguage.googleapis.com/v1beta";
+function err(code, message){ const e=new Error(message||code); e.code=code; return e; }
+
+async function blobToB64(b){
+  const buf = new Uint8Array(await b.arrayBuffer()); let s="";
+  for(let i=0;i<buf.length;i+=0x8000) s+=String.fromCharCode.apply(null, buf.subarray(i,i+0x8000));
+  return btoa(s);
+}
+function pickModel(list){
+  const names = list.map(m=>m.name.replace(/^models\//,""))
+    .filter(n=>/flash/.test(n) && !/(lite|image|tts|live|audio|embed|exp|thinking|8b|native)/.test(n));
+  const score = n => { const v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||"0"); return v*10 - (/preview/.test(n)?3:0) - (/-\d{3}$/.test(n)?1:0); };
+  names.sort((a,b)=>score(b)-score(a));
+  return names[0] || "gemini-2.5-flash";
+}
+async function listModels(key){
+  const r = await fetch(API+"/models?pageSize=200", {headers:{"x-goog-api-key":key}});
+  if(r.status===400||r.status===401||r.status===403) throw err("bad_key","La clave de Gemini no es válida.");
+  if(!r.ok) throw err("unavailable","No se pudo contactar con Gemini ("+r.status+").");
+  const j = await r.json();
+  return (j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent"));
+}
+async function testKey(key){
+  const models = await listModels(key);
+  const model = pickModel(models);
+  setCfg({key, model});
+  return model;
+}
+window.MLGemini = { testKey, listModels };
+
+async function gemini({contents, json=false, search=false, system}){
+  const c = cfg();
+  if(!c.key) throw err("no_key","Falta la clave de Gemini.");
+  const model = c.model || "gemini-2.5-flash";
+  const body = { contents };
+  if(system) body.systemInstruction = {parts:[{text:system}]};
+  if(search) body.tools = [{google_search:{}}];
+  if(json && !search) body.generationConfig = {responseMimeType:"application/json"};
+  let r, lastStatus=0;
+  for(let attempt=0; attempt<3; attempt++){
+    r = await fetch(API+"/models/"+encodeURIComponent(model)+":generateContent", {
+      method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":c.key}, body:JSON.stringify(body)
+    }).catch(()=>null);
+    if(!r){ lastStatus=0; await new Promise(z=>setTimeout(z,1200)); continue; }
+    lastStatus=r.status;
+    if(r.status===503 || r.status===500){ await new Promise(z=>setTimeout(z,1500*(attempt+1))); continue; }
+    break;
+  }
+  if(!r) throw err("offline","Sin conexión a internet.");
+  if(r.status===429) throw err("rate_limited","Has llegado al límite gratuito de Gemini por ahora. Espera un minuto.");
+  if(r.status===400||r.status===401||r.status===403){
+    let m=""; try{ m=(await r.json()).error.message; }catch(e){}
+    if(/API key/i.test(m)) throw err("bad_key","La clave de Gemini no es válida.");
+    if(r.status===404 || /not found|not supported/i.test(m)){ setCfg({model:""}); }
+    throw err("bad_request", m||("Error "+r.status));
+  }
+  if(r.status===404){ // modelo retirado: elegir otro y reintentar una vez
+    const nm = pickModel(await listModels(c.key)); setCfg({model:nm});
+    if(nm!==model) return gemini({contents,json,search,system});
+    throw err("bad_request","Modelo no disponible");
+  }
+  if(!r.ok) throw err("unavailable","Gemini no responde ("+lastStatus+"). Inténtalo de nuevo.");
+  const j = await r.json();
+  const cand = (j.candidates||[])[0];
+  if(!cand) throw err("blocked","Gemini no ha devuelto respuesta.");
+  const text = ((cand.content||{}).parts||[]).map(p=>p.text||"").join("");
+  const gm = cand.groundingMetadata || {};
+  const fuentes = (gm.groundingChunks||[]).map(x=>x.web).filter(Boolean).map(w=>({titulo:w.title||w.domain||"", url:w.uri}));
+  return {text, fuentes};
+}
+function parseJSON(t){
+  try{ return JSON.parse(t); }catch(e){}
+  const a=t.indexOf("{"), b=t.lastIndexOf("}");
+  if(a>=0 && b>a){ try{ return JSON.parse(t.slice(a,b+1)); }catch(e){} }
+  throw err("bad_json","Respuesta de la IA no válida.");
+}
+async function toContents(input, images){
+  let msgs = typeof input==="string" ? [{role:"user",content:input}] : input.slice();
+  const contents = msgs.map(m=>({role: m.role==="assistant"?"model":"user", parts:[{text:String(m.content)}]}));
+  if(images && images.length){
+    const last = contents[contents.length-1];
+    for(const b of images) last.parts.push({inline_data:{mime_type:b.type||"image/jpeg", data:await blobToB64(b)}});
+  }
+  return contents;
+}
+const sample = async function(input, opts={}){
+  const res = await gemini({contents: await toContents(input, opts.images)});
+  if(opts.onText) try{ opts.onText({text:res.text, delta:res.text}); }catch(e){}
+  return {text:res.text, truncated:false};
+};
+sample.json = async function(input, opts={}){
+  const res = await gemini({contents: await toContents(input, opts.images), json:true});
+  return parseJSON(res.text);
+};
+sample.limits = async ()=>({images:true});
+sample.search = async function(prompt){ return gemini({contents: await toContents(prompt), search:true}); };
+
+/* ---------------- voz (TTS) ---------------- */
+function makeTts(){
+  const T = P.TextToSpeech;
+  const hasWeb = !!window.speechSynthesis;
+  if(!T && !hasWeb) return null;
+  let rate = 1, stateCbs=[], lineCbs=[], token=0, state="idle";
+  const emit=(s,reason)=>{ state=s; stateCbs.forEach(f=>{ try{ f({state:s,reason}); }catch(e){} }); };
+  async function say(text){
+    if(T) return T.speak({text, lang:"es-ES", rate, pitch:1, volume:1, category:"playback"});
+    return new Promise((res,rej)=>{ const u=new SpeechSynthesisUtterance(text); u.lang="es-ES"; u.rate=rate; u.onend=res; u.onerror=rej; speechSynthesis.speak(u); });
+  }
+  return {
+    async speak(input, opts={}){
+      if(opts.rate) rate=opts.rate;
+      const lines = Array.isArray(input) ? input : [{text:String(input)}];
+      const my=++token; emit("speaking");
+      try{
+        for(const l of lines){
+          if(my!==token) throw {code:"viewer_stopped"};
+          lineCbs.forEach(f=>{ try{ f({line:l, id:l.id}); }catch(e){} });
+          await say(String(l.text||"").slice(0,3900));
+        }
+        if(my===token) emit("idle","completed");
+      }catch(e){ if(my===token) emit("idle","viewer_stopped"); throw e&&e.code? e : {code:"viewer_stopped"}; }
+    },
+    stop(){ token++; try{ T? T.stop() : speechSynthesis.cancel(); }catch(e){} emit("idle","viewer_stopped"); },
+    setRate(r){ rate=r; },
+    onState(f){ stateCbs.push(f); },
+    onLine(f){ lineCbs.push(f); },
+    onPosition(){}, pause(){}, resume(){}
+  };
+}
+
+/* ---------------- dictado ---------------- */
+function makeDict(){
+  const S = P.SpeechRecognition;
+  if(!S) return null;
+  let partialCbs=[], finalCbs=[], stateCbs=[], last="", listening=false, hooked=false;
+  const emitState=(s,reason)=>stateCbs.forEach(f=>{ try{ f({state:s,reason}); }catch(e){} });
+  function finish(reason){
+    if(!listening) return; listening=false;
+    if(last) finalCbs.forEach(f=>{ try{ f({text:last}); }catch(e){} });
+    last=""; emitState("idle", reason||"stopped");
+  }
+  async function hook(){
+    if(hooked) return; hooked=true;
+    await S.addListener("partialResults", d=>{ const t=(d.matches||[])[0]||""; last=t; partialCbs.forEach(f=>{ try{ f({text:t}); }catch(e){} }); });
+    await S.addListener("listeningState", d=>{ if(d.status==="stopped") finish("stopped"); });
+  }
+  return {
+    async start(){
+      const av = await S.available().catch(()=>({available:false}));
+      if(!av.available) throw {code:"not_available"};
+      const p = await S.requestPermissions();
+      if(p.speechRecognition!=="granted") throw {code:"not_granted"};
+      await hook(); last=""; listening=true; emitState("listening");
+      try{ await S.start({language:"es-ES", partialResults:true, popup:false, maxResults:1}); }
+      catch(e){ listening=false; emitState("idle","error"); throw e; }
+    },
+    async stop(){ try{ await S.stop(); }catch(e){} finish("stopped"); },
+    onPartial(f){ partialCbs.push(f); }, onFinal(f){ finalCbs.push(f); }, onState(f){ stateCbs.push(f); }
+  };
+}
+
+/* ---------------- base de datos local ---------------- */
+const PFX="ml_db:";
+function snapDoc(path){
+  let raw=null; try{ raw=localStorage.getItem(PFX+path); }catch(e){}
+  const id=path.split("/").pop();
+  const data = raw? JSON.parse(raw) : undefined;
+  return {id, exists: !!raw, data:()=>data, metadata:{fromCache:false,hasPendingWrites:false}};
+}
+function docRef(path){
+  return {
+    id:path.split("/").pop(), path,
+    async get(){ return snapDoc(path); },
+    async set(d){ try{ localStorage.setItem(PFX+path, JSON.stringify(d)); }catch(e){ throw err("quota_exceeded","El móvil no tiene más espacio para la app."); } },
+    async update(d){ const s=snapDoc(path); if(!s.exists) throw err("invalid_argument"); return this.set(Object.assign({}, s.data(), d)); },
+    async delete(){ try{ localStorage.removeItem(PFX+path); }catch(e){} },
+    collection(sub){ return colRef(path+"/"+sub); },
+    onSnapshot(next){ next(snapDoc(path)); return ()=>{}; }
+  };
+}
+function colRef(path, filters=[], lim=1000){
+  const q = {
+    path,
+    doc(id){ return docRef(path+"/"+(id||("d"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)))); },
+    async add(d){ const r=q.doc(); await r.set(d); return r; },
+    where(f,op,v){ return colRef(path, filters.concat([[f,op,v]]), lim); },
+    orderBy(){ return q; },
+    limit(n){ return colRef(path, filters, n); },
+    async get(){
+      const pre=PFX+path+"/"; const docs=[];
+      for(let i=0;i<localStorage.length;i++){
+        const k=localStorage.key(i); if(!k || !k.startsWith(pre)) continue;
+        const rest=k.slice(pre.length); if(rest.includes("/")) continue;
+        const s=snapDoc(path+"/"+rest); const d=s.data()||{};
+        if(filters.every(([f,op,v])=> op==="==" ? d[f]===v : true)) docs.push(s);
+      }
+      const out=docs.slice(0,lim);
+      return {docs:out, size:out.length, empty:!out.length, docChanges:()=>[], metadata:{fromCache:false,hasPendingWrites:false}};
+    },
+    onSnapshot(next){ q.get().then(next); return ()=>{}; }
+  };
+  return q;
+}
+const db = { doc: docRef, collection: p=>colRef(p) };
+const user = { id: async()=>"local", can: async()=>true, canEdit: async()=>true, isOwner: async()=>true };
+
+/* ---------------- BGG (vía HTTP nativo, sin bloqueo CORS) ---------------- */
+async function httpGet(url){
+  const H = P.CapacitorHttp;
+  if(H){ const r = await H.get({url, headers:{"Accept":"text/html,application/json"}, responseType:"text"}); return {status:r.status, text: typeof r.data==="string"? r.data : JSON.stringify(r.data)}; }
+  const r = await fetch(url); return {status:r.status, text: await r.text()};
+}
+async function bggCollection(username, onMsg){
+  const u = encodeURIComponent(username.trim());
+  onMsg && onMsg("Leyendo tu colección de BGG…");
+  const r = await httpGet("https://boardgamegeek.com/collection/user/"+u+"?own=1&subtype=boardgame&ff=1");
+  if(r.status!==200) throw err("bgg","BGG ha respondido con error "+r.status+".");
+  const doc = new DOMParser().parseFromString(r.text, "text/html");
+  const rows=[...doc.querySelectorAll('tr[id^="row_"]')]; const seen=new Set(); const out=[];
+  rows.forEach(row=>{ const a=row.querySelector("a.primary"); if(!a) return; const id=(a.getAttribute("href")||"").split("/")[2]; if(!id||seen.has(id)) return; seen.add(id);
+    const y=row.querySelector(".smallerfont.dull"); out.push({nombre:a.textContent.trim(), bggId:id, anio:Number((y?y.textContent:"").replace(/\D/g,""))||null}); });
+  if(!out.length){
+    if(/captcha|challenge|cf-/i.test(r.text)) throw err("bgg","BGG ha bloqueado la petición. Usa el CSV.");
+    throw err("bgg_empty","No he encontrado juegos en esa colección (¿el usuario es correcto y la colección es pública?).");
+  }
+  let i=0, done=0;
+  async function worker(){ while(i<out.length){ const g=out[i++]; try{
+    const x = await httpGet("https://api.geekdo.com/api/geekitems?objectid="+g.bggId+"&objecttype=thing");
+    const it = JSON.parse(x.text).item; g.minJ=Number(it.minplayers)||null; g.maxJ=Number(it.maxplayers)||null; g.tiempo=Number(it.maxplaytime)||Number(it.minplaytime)||null;
+    if(it.subtype==="boardgameexpansion") g.expansion=true;
+  }catch(e){} done++; onMsg && onMsg("Completando datos "+done+" de "+out.length); } }
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  return out;
+}
+window.MLBgg = { collection: bggCollection };
+
+/* ---------------- enlaces externos y compartir ---------------- */
+document.addEventListener("click", e=>{
+  const a = e.target.closest && e.target.closest('a[href^="http"]');
+  if(!a) return;
+  e.preventDefault();
+  if(P.Browser) P.Browser.open({url:a.href}).catch(()=>{ window.open(a.href,"_system"); });
+  else window.open(a.href,"_blank");
+}, true);
+window.MLShare = async function(title, text){
+  if(P.Share){ try{ await P.Share.share({title, text, dialogTitle:"Compartir"}); return true; }catch(e){ return false; } }
+  if(navigator.share){ try{ await navigator.share({title,text}); return true; }catch(e){} }
+  return false;
+};
+
+/* ---------------- botón atrás de Android ---------------- */
+if(P.App && P.App.addListener){ P.App.addListener("backButton", ()=>{ const m=document.querySelector(".modal:not(.hidden)"); if(m){ if(m.id) m.classList.add("hidden"); else m.remove(); return; }
+  const home=document.querySelector("#vHome"); if(home && home.classList.contains("hidden")){ document.querySelector("#goHome").click(); } else if(P.App.exitApp) P.App.exitApp(); }); }
+
+/* ---------------- punto de entrada compatible ---------------- */
+const caps = { sample, tts: makeTts(), dictation: makeDict(), db, user };
+window.claude = { use: async name => (name in caps ? caps[name] : null) };
+window.MLNative = { isNative };
+})();

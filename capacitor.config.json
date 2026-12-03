@@ -1,0 +1,7 @@
+{
+  "appId": "com.miguelacg.mesalista",
+  "appName": "Mesa Lista",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": false } }
+}

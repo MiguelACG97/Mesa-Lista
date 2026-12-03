@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D5A48">
+<title>Mesa Lista · Explica cualquier juego</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --felt:#1D5A48; --felt-deep:#164537; --on-felt:#EAF3EE; --on-felt-muted:#A9C8BB;
+  --card:#FBFBF8; --ink:#16201C; --muted:#5A6661; --line:#D6DBD7; --well:#EEF1EE;
+  --red:#D7263D; --blue:#1F6FC5; --yellow:#F2B705; --green:#2FA36B;
+  --red-soft:#FBE4E7; --blue-soft:#E1ECF8; --yellow-soft:#FDF3D0; --green-soft:#DFF2E8;
+  --edge:var(--ink); --lift:0 3px 0 var(--edge);
+  --wide:"Archivo",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --felt:#123B30; --felt-deep:#0D2C24; --card:#1A2320; --ink:#E9EFEB; --muted:#9FB0A8; --line:#2D3A35; --well:#222D29;
+    --red-soft:#3B1E23; --blue-soft:#1A2A3D; --yellow-soft:#382F12; --green-soft:#183326; --edge:#050807; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;color:var(--ink);font-family:"Archivo",system-ui,sans-serif;font-size:16px;line-height:1.55;font-variation-settings:"wdth" 100}
+body{background-color:var(--felt);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+h1,h2,h3{font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:800;line-height:1.1;margin:0;letter-spacing:-.01em}
+.wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom))}
+.gear{width:44px;height:44px;border-radius:50%;border:2px solid var(--on-felt-muted);background:transparent;color:var(--on-felt);font-size:20px;cursor:pointer}
+.srclist{margin:8px 0 0;padding-left:18px;font-size:14px}
+.srclist a{color:var(--blue);font-weight:600;word-break:break-word}
+.stack>*+*{margin-top:14px}
+.spacer{flex:1}
+.hidden{display:none!important}
+
+/* cabecera sobre el tapete */
+header.top{display:flex;align-items:center;gap:10px;padding:6px 2px 16px}
+.logo{display:flex;align-items:center;gap:12px;cursor:pointer;background:none;border:0;padding:0;text-align:left;color:var(--on-felt)}
+.logo h1{font-size:23px}
+.logo small{display:block;font-size:13px;color:var(--on-felt-muted);font-weight:500}
+.mainnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.mainnav button{border:2px solid var(--on-felt-muted);background:transparent;color:var(--on-felt);padding:10px;border-radius:999px;font-weight:700;cursor:pointer}
+.mainnav button[aria-current=true]{background:var(--card);color:#16201C;border-color:var(--card);box-shadow:0 3px 0 var(--felt-deep)}
+@media (prefers-color-scheme: dark){ .mainnav button[aria-current=true]{color:var(--ink)} }
+
+/* cartón troquelado */
+.card{background:var(--card);border:2px solid var(--edge);border-radius:12px;box-shadow:var(--lift);padding:18px}
+.hero h2{font-size:27px}
+.hero p{color:var(--muted);margin:8px 0 0;max-width:60ch}
+label.lbl{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+.input,textarea.input,select.input{width:100%;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--well);outline:none}
+.input:focus{border-color:var(--blue)}
+textarea.input{min-height:120px;resize:vertical}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg.seg5{grid-template-columns:repeat(5,1fr)}
+.seg5 button{font-size:12px}
+.seg button{border:2px solid var(--line);background:var(--card);padding:10px 4px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.seg button .ic{font-size:20px}
+.seg button[aria-pressed=true]{border-color:var(--edge);color:var(--ink);box-shadow:var(--lift);background:var(--yellow-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--card);padding:7px 13px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.drop{border:2px dashed var(--muted);border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:var(--well);display:block}
+.drop:hover{border-color:var(--blue)}
+.drop b{display:block;font-size:16px}
+.drop span{color:var(--muted);font-size:14px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px}
+.thumb{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;border:2px solid var(--edge);background:var(--well)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;font-weight:800}
+.thumb i{position:absolute;left:6px;bottom:4px;font-style:normal;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;font-size:12px}
+.filepill{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--blue-soft);font-weight:600}
+.filepill button{margin-left:auto;border:0;background:none;cursor:pointer;font-weight:700;color:var(--muted)}
+
+/* botones: fichas que se pulsan */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;background:var(--card);border:2px solid var(--edge);box-shadow:var(--lift);color:var(--ink)}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+.btn.primary{background:var(--yellow);color:#16201C}
+.btn.teal{background:var(--blue);color:#fff}
+.btn.block{width:100%;font-size:17px;padding:15px;font-family:var(--wide);font-variation-settings:"wdth" 115;font-weight:800}
+.btn.small{padding:7px 12px;font-size:14px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:13px;color:var(--muted)}
+.warn{background:var(--yellow-soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.err{background:var(--red-soft);border-left:4px solid var(--red);border-radius:6px;padding:10px 12px;font-size:14px;font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+/* títulos de sección sobre el tapete */
+#libBox>.row h2,#vCol>section:not(.card)>.row h2{color:var(--on-felt)}
+#libBox .note,#tExp>.note,#tGuion>.note,#tChuleta>.note,#pkInfo{color:var(--on-felt-muted)}
+#pickCard #pkInfo{color:var(--muted)}
+#libBox h2{font-size:19px!important}
+
+/* cargando: un dado sobre el tapete */
+.loading{text-align:center;padding:34px 18px}
+.dice{width:62px;height:62px;margin:0 auto 16px;border-radius:12px;background:#fff;border:2px solid #16201C;position:relative;animation:roll 1.3s infinite cubic-bezier(.5,0,.5,1);box-shadow:0 4px 0 #16201C}
+.dice i{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--red)}
+@keyframes roll{0%{transform:rotate(0) translateY(0)}40%{transform:rotate(200deg) translateY(-14px)}80%,100%{transform:rotate(360deg) translateY(0)}}
+@media (prefers-reduced-motion: reduce){ .dice,.bar>div,.iconbtn.rec{animation:none!important} }
+.loading p{color:var(--muted);font-weight:600}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px auto 0;max-width:280px}
+.bar>div{height:100%;width:30%;background:var(--green);border-radius:99px;animation:slide 1.6s infinite ease-in-out}
+@keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+
+/* mis juegos (explicaciones guardadas) */
+.lib{display:grid;gap:8px}
+.libitem{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:2px solid var(--edge);background:var(--card);box-shadow:var(--lift);cursor:pointer;text-align:left;width:100%}
+.libitem .av,.gcard .av,.pick .av{border-radius:50%;border:2px solid var(--edge);display:grid;place-items:center;font-family:var(--wide);font-variation-settings:"wdth" 125;font-weight:800;color:#fff;flex:none}
+.libitem .av{width:42px;height:42px;font-size:18px}
+.libitem b{display:block}
+.libitem span{font-size:13px;color:var(--muted)}
+.libitem .del{margin-left:auto;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:6px}
+
+/* la tapa de la caja: lo memorable */
+.rhead{padding:0;overflow:hidden}
+.rhead::before{content:"";display:block;height:12px;background:linear-gradient(90deg,var(--red) 0 25%,var(--blue) 25% 50%,var(--yellow) 50% 75%,var(--green) 75%);border-bottom:2px solid var(--edge)}
+.rhead>*:not(:first-child){margin-left:18px;margin-right:18px}
+.rhead h2{font-size:34px;font-variation-settings:"wdth" 125;margin:18px 18px 0;letter-spacing:-.02em;overflow-wrap:anywhere}
+.rhead .row:last-child{margin-bottom:18px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pill{background:var(--well);border:2px solid var(--line);padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600}
+#vCol .pill{background:var(--card)}
+.hook{margin-top:14px;font-size:17px;font-weight:500;line-height:1.5;padding:0;max-width:60ch}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--felt);padding:12px 0}
+.tabs button{border:2px solid var(--on-felt-muted);background:transparent;color:var(--on-felt);border-radius:999px;padding:9px 4px;font-weight:700;font-size:14px;cursor:pointer}
+.tabs button .ic{display:none}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);border-color:var(--card);box-shadow:0 3px 0 var(--felt-deep)}
+
+/* secciones de la explicación, codificadas por color de jugador */
+.sec h3{font-size:19px;display:flex;align-items:center;gap:10px;margin-bottom:10px;font-variation-settings:"wdth" 115}
+.sec h3 .badge{width:18px;height:18px;border-radius:50%;border:2px solid var(--edge);flex:none;font-size:0}
+.sec p{margin:0;max-width:65ch}
+.sec ul,.sec ol{margin:0;padding-left:22px}
+.sec li+li{margin-top:6px}
+.steps{list-style:none;padding:0!important;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding-left:46px;min-height:34px}
+.steps li+li{margin-top:12px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;border:2px solid var(--edge);box-shadow:0 2px 0 var(--edge);font-weight:800;display:grid;place-items:center;font-size:15px}
+.steps li:nth-child(4n+2)::before{background:var(--red)}
+.steps li:nth-child(4n+3)::before{background:var(--yellow);color:#16201C}
+.steps li:nth-child(4n+4)::before{background:var(--green)}
+.steps li b{display:block}
+.check{list-style:none;padding:0!important}
+.check label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--green);flex:none}
+.check input:checked+span{text-decoration:line-through;color:var(--muted)}
+.comp{display:grid;gap:6px}
+.comp div{padding:9px 12px;border-radius:8px;background:var(--well)}
+.comp b{display:block}
+.comp span{font-size:14px;color:var(--muted)}
+.hl{background:var(--red-soft)}
+.hl li::marker{color:var(--red)}
+
+/* guion */
+.pres{min-height:260px;display:flex;flex-direction:column}
+.pres .count{font-weight:700;color:var(--muted);font-size:13px}
+.pres .txt{font-size:22px;line-height:1.5;font-weight:500;flex:1;margin:12px 0 16px;max-width:38ch}
+.pres .txt.speaking{color:var(--blue)}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.dots button{width:12px;height:12px;border-radius:50%;border:2px solid var(--edge);background:transparent;padding:0;cursor:pointer}
+.dots button.on{background:var(--red)}
+.ctrl{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.play{width:62px;height:62px;border-radius:50%;border:2px solid var(--edge);background:var(--red);color:#fff;font-size:22px;cursor:pointer;box-shadow:var(--lift)}
+.play:active{transform:translateY(3px);box-shadow:none}
+
+/* chuleta */
+.cheat{font-size:15px}
+.cheat h4{margin:14px 0 4px;font-size:15px;font-weight:800;color:var(--blue)}
+.cheat h4:first-of-type{margin-top:0}
+.cheat ol,.cheat ul{margin:0;padding-left:20px}
+
+/* dudas */
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;border:2px solid var(--edge)}
+.msg.me{align-self:flex-end;background:var(--yellow);color:#16201C;border-bottom-right-radius:3px}
+.msg.ai{align-self:flex-start;background:var(--card);border-bottom-left-radius:3px}
+.msg.ai .speak{display:inline-block;margin-top:6px;border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;padding:0;font-size:13px}
+.ask{position:sticky;bottom:0;background:var(--felt);padding:10px 0 4px;display:flex;gap:8px}
+.ask .input{flex:1;background:var(--card);border-color:var(--edge)}
+.iconbtn{width:48px;height:48px;border-radius:50%;border:2px solid var(--edge);background:var(--card);cursor:pointer;font-size:19px;flex:none;box-shadow:var(--lift)}
+.iconbtn.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(215,38,61,.25)}}
+.sugs{display:flex;flex-wrap:wrap;gap:6px}
+#tDudas .sugs .chip{background:transparent;color:var(--on-felt);border-color:var(--on-felt-muted)}
+
+/* colección */
+.colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+.gcard{background:var(--card);border:2px solid var(--edge);border-radius:10px;padding:12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:var(--lift);width:100%}
+.gcard:active{transform:translateY(3px);box-shadow:none}
+.gcard .top{display:flex;gap:10px;align-items:center}
+.gcard .av{width:38px;height:38px;font-size:16px}
+.gcard b{font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gcard .meta{font-size:12px;color:var(--muted);font-weight:600;display:flex;gap:10px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--green-soft);color:var(--green);align-self:flex-start}
+.tag.fav{background:var(--yellow-soft);color:#8a6700}
+#colFilters .chip{background:transparent;color:var(--on-felt);border-color:var(--on-felt-muted)}
+#colFilters .chip[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--card)}
+#colSearch,#colSort{background:var(--card);border-color:var(--edge)}
+.implist{max-height:300px;overflow:auto;border:2px solid var(--line);border-radius:10px;padding:6px;background:var(--well)}
+.implist label{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+.implist label:hover{background:var(--card)}
+.implist input{width:18px;height:18px;accent-color:var(--green)}
+.implist small{color:var(--muted);margin-left:auto;font-size:12px}
+.pick{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:10px;background:var(--well)}
+.pick .av{width:40px;height:40px}
+.pick p{margin:2px 0 8px;font-size:14px;color:var(--muted)}
+
+/* avisos y ventanas */
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(6,20,16,.6);display:grid;place-items:center;z-index:40;padding:16px}
+.modal .card{max-width:420px;width:100%;max-height:90vh;overflow:auto}
+.modal .card.wide{max-width:560px}
+@media (max-width:520px){.hero h2{font-size:23px}.rhead h2{font-size:27px}.pres .txt{font-size:19px}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <button class="logo" id="goHome" aria-label="Inicio">
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">
+        <circle cx="13" cy="13" r="10" fill="#D7263D" stroke="#0E1613" stroke-width="2"/>
+        <circle cx="33" cy="13" r="10" fill="#1F6FC5" stroke="#0E1613" stroke-width="2"/>
+        <circle cx="13" cy="33" r="10" fill="#F2B705" stroke="#0E1613" stroke-width="2"/>
+        <circle cx="33" cy="33" r="10" fill="#2FA36B" stroke="#0E1613" stroke-width="2"/>
+      </svg>
+      <div><h1>Mesa Lista</h1><small>Explica cualquier juego en minutos</small></div>
+    </button>
+    <div class="spacer"></div>
+    <button class="gear" id="btnAjustes" aria-label="Ajustes">⚙</button>
+  </header>
+  <nav class="mainnav" id="mainNav">
+    <button data-go="home" aria-current="true">Explicar</button>
+    <button data-go="col" aria-current="false">Mi colección <span id="colCount"></span></button>
+  </nav>
+
+  <!-- COLECCIÓN -->
+  <main id="vCol" class="hidden stack">
+    <section class="card stack">
+      <div class="row"><h2 style="font-size:24px">Mi colección</h2><span class="spacer"></span><span class="pill" id="colStat">0 juegos</span></div>
+      <p class="note" style="margin:0">Importa tus juegos una vez y la app sabrá qué tienes: te ayudará a elegir a qué jugar y te dirá cuáles ya tienen explicación.</p>
+      <div class="row">
+        <button class="btn primary small" id="btnImport">Importar juegos</button>
+        <button class="btn small" id="btnAddOne">Añadir uno</button>
+        <button class="btn small" id="btnExportCol">Copiar lista</button>
+      </div>
+    </section>
+    <section class="card stack" id="pickCard">
+      <h3 style="font-size:19px">¿A qué jugamos hoy?</h3>
+      <div class="grid2">
+        <div><label class="lbl" for="pkPlayers">Somos</label>
+          <select id="pkPlayers" class="input"><option value="">Da igual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7">7 o más</option></select></div>
+        <div><label class="lbl" for="pkTime">Tenemos</label>
+          <select id="pkTime" class="input"><option value="">Todo el tiempo del mundo</option><option value="20">Unos 20 min</option><option value="45">Menos de 45 min</option><option value="90">Hora y media</option><option value="180">Toda la tarde</option></select></div>
+      </div>
+      <input id="pkMood" class="input" placeholder="Nos apetece… (opcional: algo ligero, cooperativo, con risas…)">
+      <div class="row"><button class="btn teal" id="btnPick">Elegid por mí</button><span class="note" id="pkInfo"></span></div>
+      <div id="pickOut" class="stack"></div>
+    </section>
+    <section class="stack">
+      <div class="row">
+        <input id="colSearch" class="input" placeholder="Buscar en tu colección…" style="flex:1;min-width:160px">
+        <select id="colSort" class="input" style="width:auto">
+          <option value="az">A–Z</option><option value="new">Recientes</option><option value="time">Más cortos</option><option value="exp">Explicados primero</option>
+        </select>
+      </div>
+      <div class="chips" id="colFilters">
+        <button class="chip" data-f="all" aria-pressed="true">Todos</button>
+        <button class="chip" data-f="exp" aria-pressed="false">Explicados</button>
+        <button class="chip" data-f="noexp" aria-pressed="false">Sin explicar</button>
+        <button class="chip" data-f="fav" aria-pressed="false">Favoritos</button>
+      </div>
+      <div class="colgrid" id="colGrid"></div>
+    </section>
+  </main>
+
+  <!-- INICIO -->
+  <main id="vHome" class="stack">
+    <section class="card hero stack">
+      <div>
+        <h2>¿Qué juego vamos a explicar?</h2>
+        <p>Hazle una foto a la caja o sube el manual, y te preparo la explicación para tus compañeros: lista para leer, escuchar o tener en la mesa.</p>
+      </div>
+      <div>
+        <label class="lbl" for="gName">Nombre del juego</label>
+        <input id="gName" class="input" placeholder="Opcional: lo reconozco por la foto" autocomplete="off" list="colList">
+        <datalist id="colList"></datalist>
+      </div>
+      <div>
+        <label class="lbl">¿De dónde saco las reglas?</label>
+        <div class="seg seg5" role="group" id="srcSeg">
+          <button data-src="caja" aria-pressed="true"><span class="ic">📦</span>Caja</button>
+          <button data-src="fotos" aria-pressed="false"><span class="ic">📖</span>Manual</button>
+          <button data-src="pdf" aria-pressed="false"><span class="ic">📄</span>PDF</button>
+          <button data-src="texto" aria-pressed="false"><span class="ic">✍️</span>Texto</button>
+          <button data-src="nombre" aria-pressed="false"><span class="ic">🧠</span>Solo nombre</button>
+        </div>
+      </div>
+      <div id="srcCaja">
+        <label class="drop" for="inCaja">
+          <b>Haz una foto a la caja del juego</b>
+          <span>Con la portada basta para reconocerlo. Si añades la parte de atrás, también aprovecho lo que pone.</span>
+        </label>
+        <input id="inCaja" type="file" accept="image/*" multiple class="hidden">
+        <input id="inCajaCam" type="file" accept="image/*" capture="environment" class="hidden">
+        <div class="row" style="margin-top:10px"><label class="btn primary" for="inCajaCam" style="flex:1">📷 Hacer foto</label><label class="btn" for="inCaja" style="flex:1">🖼 Galería</label></div>
+        <div class="thumbs" id="thumbsCaja"></div>
+        <p class="note" style="margin:8px 0 0">Reconozco el juego y busco su reglamento oficial en internet para explicarlo.</p>
+      </div>
+      <div id="srcFotos" class="hidden">
+        <label class="drop" for="inFotos">
+          <b>Haz fotos o elige imágenes del manual</b>
+          <span>Puedes subir varias páginas, en orden. Mejor con buena luz y la página entera.</span>
+        </label>
+        <input id="inFotos" type="file" accept="image/*" multiple class="hidden">
+        <input id="inFotosCam" type="file" accept="image/*" capture="environment" class="hidden">
+        <div class="row" style="margin-top:10px"><label class="btn primary" for="inFotosCam" style="flex:1">📷 Hacer foto</label><label class="btn" for="inFotos" style="flex:1">🖼 Galería</label></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+      <div id="srcPdf" class="hidden">
+        <label class="drop" for="inPdf">
+          <b>📄 Elige el PDF del reglamento</b>
+          <span>Casi todos los juegos tienen el manual en PDF en la web de la editorial.</span>
+        </label>
+        <input id="inPdf" type="file" accept="application/pdf,.pdf" class="hidden">
+        <div id="pdfInfo"></div>
+      </div>
+      <div id="srcTexto" class="hidden">
+        <textarea id="inTexto" class="input" placeholder="Pega aquí el texto de las reglas…"></textarea>
+      </div>
+      <div id="srcNombre" class="hidden">
+        <div class="warn">Usaré lo que sé del juego. Funciona bien con juegos conocidos, pero puede fallar en detalles o en juegos poco conocidos: si tienes el manual, mejor súbelo.</div>
+      </div>
+    </section>
+
+    <section class="card stack">
+      <div>
+        <label class="lbl">Tipo de explicación</label>
+        <div class="chips" id="styleChips">
+          <button class="chip" data-v="rapida" aria-pressed="true">Rápida, 2–3 min</button>
+          <button class="chip" data-v="completa" aria-pressed="false">Completa</button>
+          <button class="chip" data-v="novatos" aria-pressed="false">Para novatos</button>
+          <button class="chip" data-v="ninos" aria-pressed="false">Para niños</button>
+          <button class="chip" data-v="jugones" aria-pressed="false">Para jugones</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label class="lbl" for="players">¿Cuántos vais a jugar?</label>
+          <select id="players" class="input">
+            <option value="">Sin especificar</option>
+            <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7 o más">7 o más</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="notes">Algo más (opcional)</label>
+          <input id="notes" class="input" placeholder="Ej.: uno ya lo conoce">
+        </div>
+      </div>
+      <div id="homeErr" class="err hidden"></div>
+      <button class="btn primary block" id="btnGo">Crear explicación</button>
+      <p class="note" id="aiNote">La app busca sola el reglamento oficial en internet. Aun así la IA puede equivocarse: ante la duda, pregunta en «Dudas» o mira el manual.</p>
+    </section>
+
+    <section class="stack" id="libBox">
+      <div class="row"><h2 style="font-size:20px">Explicaciones guardadas</h2><span class="spacer"></span><span class="note" id="libState"></span></div>
+      <div class="lib" id="lib"></div>
+    </section>
+  </main>
+
+  <!-- CARGANDO -->
+  <main id="vLoad" class="hidden">
+    <div class="card loading">
+      <div class="dice"><i style="left:12px;top:12px"></i><i style="left:26px;top:26px"></i><i style="right:12px;bottom:12px"></i></div>
+      <h2 style="font-size:22px" id="loadTitle">Leyendo el manual…</h2>
+      <p id="loadMsg">Preparando las fichas</p>
+      <div class="bar"><div></div></div>
+      <p class="note" style="margin-top:16px">Puede tardar un minuto si el manual es largo.</p>
+    </div>
+  </main>
+
+  <!-- RESULTADO -->
+  <main id="vRes" class="hidden">
+    <section class="card rhead">
+      <h2 id="rTitle"></h2>
+      <div class="pills" id="rPills"></div>
+      <div class="hook" id="rHook"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" id="btnCopyAll">Copiar explicación</button>
+        <button class="btn small" id="btnRedo">Otro estilo</button>
+        <button class="btn small hidden" id="btnAddCol">Añadir a mi colección</button>
+      </div>
+    </section>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="exp" aria-selected="true"><span class="ic">📖</span>Explicación</button>
+      <button role="tab" data-tab="guion" aria-selected="false"><span class="ic">🎙️</span>Guion</button>
+      <button role="tab" data-tab="chuleta" aria-selected="false"><span class="ic">🃏</span>Chuleta</button>
+      <button role="tab" data-tab="dudas" aria-selected="false"><span class="ic">💬</span>Dudas</button>
+    </nav>
+    <div id="tExp" class="stack"></div>
+    <div id="tGuion" class="stack hidden"></div>
+    <div id="tChuleta" class="stack hidden"></div>
+    <div id="tDudas" class="hidden"></div>
+  </main>
+</div>
+
+<div class="modal hidden" id="redoModal">
+  <div class="card stack">
+    <h2 style="font-size:20px">Regenerar con otro estilo</h2>
+    <div class="chips" id="redoChips"></div>
+    <div class="row"><button class="btn" id="redoCancel">Cancelar</button><span class="spacer"></span><button class="btn primary" id="redoOk">Regenerar</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="lib/pdf.min.js"></script>
+<script src="seed-coleccion.js"></script>
+<script src="native.js"></script>
+<script>
+(function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const STYLES = {
+  rapida:{label:"Rápida", desc:"Explicación rápida de 2-3 minutos hablando: solo lo imprescindible para empezar a jugar ya; el resto se aprende jugando."},
+  completa:{label:"Completa", desc:"Explicación completa y ordenada que cubre todas las reglas importantes, excepciones incluidas."},
+  novatos:{label:"Para novatos", desc:"Para gente que casi nunca juega a juegos de mesa: sin jerga, con ejemplos cotidianos y mucha calma."},
+  ninos:{label:"Para niños", desc:"Para niños de 6-10 años: frases cortas, tono divertido, comparaciones fáciles y entusiasmo."},
+  jugones:{label:"Para jugones", desc:"Para jugadores experimentados: usa la jerga habitual (colocación de trabajadores, draft, etc.), ve al grano y destaca lo distintivo y las decisiones estratégicas."}
+};
+const state = { src:"caja", style:"rapida", photos:[], boxPhotos:[], pdf:null, game:null, docId:null, chat:[] };
+let sample=null, tts=null, dict=null, db=null, uid=null;
+
+/* ---------- helpers ---------- */
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=String(text); return e; }
+function arr(x){ return Array.isArray(x) ? x.filter(v=>v!=null && v!=="") : (x? [x] : []); }
+function str(x){ return x==null ? "" : (typeof x==="string" ? x : (typeof x==="object" ? (x.texto||x.nombre||x.paso||JSON.stringify(x)) : String(x))); }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
+function show(view){
+  ["#vHome","#vLoad","#vRes","#vCol"].forEach(v=>$(v).classList.toggle("hidden", v!==view));
+  document.querySelectorAll("#mainNav button").forEach(b=>b.setAttribute("aria-current", (b.dataset.go==="col") === (view==="#vCol")));
+  window.scrollTo(0,0);
+}
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||"null"); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+async function copy(text){ try{ await navigator.clipboard.writeText(text); toast("Copiado ✔"); }catch(e){ toast("No se pudo copiar"); } }
+function colorFor(s){ const c=["#E2583E","#2F8F83","#F2B544","#5B6CC9","#C2508F","#3E8ED0"]; let h=0; for(const ch of s) h=(h*31+ch.charCodeAt(0))>>>0; return c[h%c.length]; }
+
+/* ---------- capabilities ---------- */
+(async()=>{
+  try{ sample = await claude.use("sample"); }catch(e){ sample=null; }
+  if(!(window.MLAjustes&&MLAjustes.get().key)) setTimeout(()=>openSettings(true),300);
+})();
+(async()=>{ try{ tts = await claude.use("tts"); }catch(e){ tts=null; } renderTtsControls(); })();
+(async()=>{ try{ dict = await claude.use("dictation"); }catch(e){ dict=null; } const m=$("#micBtn"); if(m) m.classList.toggle("hidden",!dict); })();
+(async()=>{
+  try{
+    db = await claude.use("db");
+    const user = await claude.use("user");
+    uid = user ? await user.id() : null;
+  }catch(e){ db=null; }
+  loadLibrary(); colLoad();
+})();
+
+/* ---------- home: sources ---------- */
+$("#srcSeg").addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  state.src=b.dataset.src;
+  $("#srcSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b));
+  $("#srcCaja").classList.toggle("hidden", state.src!=="caja");
+  $("#srcFotos").classList.toggle("hidden", state.src!=="fotos");
+  $("#gName").placeholder = state.src==="caja" ? "Opcional: lo reconozco por la foto" : "Ej.: Catán, Azul, Chao Pescao…";
+  $("#srcPdf").classList.toggle("hidden", state.src!=="pdf");
+  $("#srcTexto").classList.toggle("hidden", state.src!=="texto");
+  $("#srcNombre").classList.toggle("hidden", state.src!=="nombre");
+});
+$("#styleChips").addEventListener("click", e=>{
+  const b=e.target.closest(".chip"); if(!b) return;
+  state.style=b.dataset.v;
+  $("#styleChips").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===b));
+});
+
+async function shrink(file, max=1600, q=.82){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const sc=Math.min(1, max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*sc); c.height=Math.round(img.naturalHeight*sc);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,"image/jpeg",q));
+  } finally { URL.revokeObjectURL(url); }
+}
+$("#inFotos").addEventListener("change", async e=>{
+  const files=e._files || [...e.target.files]; if(!e._files) e.target.value="";
+  for(const f of files){
+    try{ const blob=await shrink(f); state.photos.push({blob, url:URL.createObjectURL(blob)}); }catch(err){ toast("No pude abrir una imagen"); }
+  }
+  renderThumbs();
+});
+$("#inCajaCam").addEventListener("change", e=>{ $("#inCaja").dispatchEvent(Object.assign(new Event("change"),{_files:[...e.target.files]})); e.target.value=""; });
+$("#inFotosCam").addEventListener("change", e=>{ $("#inFotos").dispatchEvent(Object.assign(new Event("change"),{_files:[...e.target.files]})); e.target.value=""; });
+$("#inCaja").addEventListener("change", async e=>{
+  const files=e._files || [...e.target.files]; if(!e._files) e.target.value="";
+  for(const f of files.slice(0,4)){
+    try{ const blob=await shrink(f,1800,.85); state.boxPhotos.push({blob, url:URL.createObjectURL(blob)}); }catch(err){ toast("No pude abrir una imagen"); }
+  }
+  state.boxPhotos=state.boxPhotos.slice(0,4); renderBoxThumbs();
+});
+function renderBoxThumbs(){
+  const box=$("#thumbsCaja"); box.textContent="";
+  state.boxPhotos.forEach((p,i)=>{
+    const d=el("div","thumb"); const im=el("img"); im.src=p.url; im.alt="Foto de la caja "+(i+1);
+    const x=el("button",null,"×"); x.setAttribute("aria-label","Quitar"); x.onclick=()=>{ URL.revokeObjectURL(p.url); state.boxPhotos.splice(i,1); renderBoxThumbs(); };
+    d.append(im,x); box.append(d);
+  });
+}
+function renderThumbs(){
+  const box=$("#thumbs"); box.textContent="";
+  state.photos.forEach((p,i)=>{
+    const d=el("div","thumb"); const im=el("img"); im.src=p.url; im.alt="Página "+(i+1);
+    const x=el("button",null,"×"); x.setAttribute("aria-label","Quitar"); x.onclick=()=>{ URL.revokeObjectURL(p.url); state.photos.splice(i,1); renderThumbs(); };
+    d.append(im,x,el("i",null,"p. "+(i+1))); box.append(d);
+  });
+}
+$("#inPdf").addEventListener("change", e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  state.pdf=f; const box=$("#pdfInfo"); box.textContent="";
+  const p=el("div","filepill"); p.append(el("span",null,f.name+" ("+(f.size/1048576).toFixed(1)+" MB)"));
+  const x=el("button",null,"Quitar"); x.onclick=()=>{ state.pdf=null; box.textContent=""; }; p.append(x); box.append(p);
+  if(!$("#gName").value.trim()) $("#gName").value=f.name.replace(/\.pdf$/i,"").replace(/[_-]+/g," ").replace(/\b(reglas?|rules?|rulebook|manual|es|esp)\b/gi,"").trim();
+});
+
+/* ---------- PDF reading ---------- */
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>rej(new Error("script")); document.head.append(s); }); }
+async function pdfLib(){
+  if(window.pdfjsLib){ window.pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker.min.js"; return window.pdfjsLib; }
+  const base="lib/";
+  await loadScript(base+"pdf.min.js");
+  await loadScript(base+"pdf.worker.min.js"); // define window.pdfjsWorker -> trabaja en el hilo principal
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = base+"pdf.worker.min.js";
+  return window.pdfjsLib;
+}
+async function readPdf(file, onMsg){
+  const lib=await pdfLib();
+  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  let text=""; const n=doc.numPages;
+  for(let i=1;i<=n;i++){
+    onMsg && onMsg("Leyendo página "+i+" de "+n);
+    const pg=await doc.getPage(i); const tc=await pg.getTextContent();
+    let line=""; let lastY=null;
+    for(const it of tc.items){ const y=it.transform? it.transform[5]:null; if(lastY!==null && y!==null && Math.abs(y-lastY)>4){ text+=line.trim()+"\n"; line=""; } line+=it.str+(it.hasEOL?"\n":" "); lastY=y; }
+    text+=line.trim()+"\n\n--- página "+(i+1)+" ---\n";
+    if(text.length>120000) break;
+  }
+  const clean=text.replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
+  if(clean.replace(/--- página \d+ ---/g,"").replace(/\s/g,"").length > 300*Math.min(n,3)) return {text:clean, images:[]};
+  // PDF escaneado: convertir páginas en imágenes
+  const images=[]; const maxP=Math.min(n,12);
+  for(let i=1;i<=maxP;i++){
+    onMsg && onMsg("Escaneando página "+i+" de "+maxP);
+    const pg=await doc.getPage(i); const vp0=pg.getViewport({scale:1}); const sc=Math.min(2,1600/Math.max(vp0.width,vp0.height));
+    const vp=pg.getViewport({scale:sc}); const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+    await pg.render({canvasContext:c.getContext("2d"), viewport:vp}).promise;
+    images.push(await new Promise(r=>c.toBlob(r,"image/jpeg",.8)));
+  }
+  return {text:"", images, scanned:true, total:n};
+}
+
+/* ---------- generation ---------- */
+const SCHEMA = `{
+ "titulo": "nombre del juego",
+ "jugadores": "p. ej. 2-4", "duracion": "p. ej. 30-45 min", "edad": "p. ej. 8+",
+ "dificultad": 1-5 (número),
+ "gancho": "1-2 frases para enganchar a la mesa: de qué va y por qué mola",
+ "objetivo": "cómo se gana, en 1-3 frases",
+ "componentes": [{"nombre":"", "para_que":"para qué sirve en una frase"}],
+ "preparacion": ["paso de preparación", "..."],
+ "turno": [{"paso":"título corto", "detalle":"explicación"}],
+ "acciones": [{"nombre":"", "detalle":""}],
+ "fin_partida": "cuándo termina la partida",
+ "puntuacion": ["cómo se puntúa / desempates"],
+ "reglas_olvidadas": ["reglas que la gente suele olvidar o hacer mal"],
+ "consejos": ["consejos para la primera partida"],
+ "variantes": ["ajustes según nº de jugadores o variantes oficiales"],
+ "faq": [{"p":"pregunta típica", "r":"respuesta"}],
+ "dudas_manual": ["cosas ambiguas o que el manual no deja claras (vacío si no hay)"],
+ "guion": ["párrafo 1 del guion para leer en voz alta", "párrafo 2", "..."],
+ "chuleta": {"turno":["resumen ultracorto de cada fase"], "puntos":["cómo se puntúa en corto"], "recuerda":["lo que más se olvida"]},
+ "referencia": "resumen detallado y fiel de TODAS las reglas (hasta ~1500 palabras), para poder resolver dudas después"
+}`;
+
+/* reglamentos oficiales encontrados en internet y guardados en reglas/<id> */
+let rulesCache=null, lastRulesUsed=null;
+function slug(s){ return norm(s).replace(/ /g,"-").slice(0,80)||("juego-"+Date.now()); }
+async function searchRules(name){
+  const cj=findGame(name); const orig = cj? cj.nombre : "";
+  const prompt="Busca en internet el REGLAMENTO OFICIAL del juego de mesa «"+name+"»"+(orig&&orig!==name? " (nombre original: «"+orig+"»)":"")+(cj&&cj.bggId? " (BoardGameGeek id "+cj.bggId+")":"")+
+    ". Prioriza, por este orden: el PDF o la web de reglas de la editorial (mejor la edición en español), la página de archivos y foros de BoardGameGeek, y las FAQ o erratas oficiales. "+
+    "Con lo que encuentres, escribe en español un reglamento COMPLETO y FIEL, con estos apartados: Edición consultada; Objetivo; Componentes; Preparación (incluyendo cambios según el número de jugadores); Desarrollo del turno; Acciones y cartas especiales; Fin de la partida; Puntuación y desempates; Variantes oficiales; Aclaraciones y FAQ oficiales. "+
+    "No inventes nada: si un punto no aparece en las fuentes, escribe «No encontrado en las fuentes». Si no encuentras el reglamento de este juego en concreto, responde solo: NO_ENCONTRADO.";
+  const r=await sample.search(prompt);
+  const t=(r.text||"").trim();
+  if(!t || /^NO_ENCONTRADO/i.test(t) || t.length<400) return null;
+  const ed=(t.match(/Edici[oó]n consultada[:*\s]*([^\n]{3,80})/i)||[])[1]||"";
+  const doc={nombre:name, alias:[name, orig].filter(Boolean), texto:t.slice(0,60000), fuentes:arr(r.fuentes).slice(0,10), edicion:ed.replace(/[*_#]/g,"").trim(), actualizado:Date.now(), origen:"busqueda"};
+  try{ await db.collection("reglas").doc(slug(name)).set(doc); }catch(e){}
+  rulesCache=null;
+  return doc;
+}
+async function loadRules(){
+  if(rulesCache) return rulesCache;
+  if(!db) return [];
+  try{
+    const snap=await Promise.race([db.collection("reglas").limit(500).get(), new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),8000))]);
+    rulesCache=snap.docs.map(d=>({id:d.id, ...d.data()}));
+  }catch(e){ return []; }
+  return rulesCache;
+}
+async function findRules(name){
+  const n=norm(name); if(!n) return null;
+  const all=await loadRules();
+  return all.find(r=>[r.nombre].concat(arr(r.alias)).some(a=>norm(a)===n)) ||
+         all.find(r=>[r.nombre].concat(arr(r.alias)).some(a=>{ const m=norm(a); return m.length>3 && (n.startsWith(m+" ")||m.startsWith(n+" ")); })) || null;
+}
+async function generate(){
+  const err=$("#homeErr"); err.classList.add("hidden");
+  const name=$("#gName").value.trim();
+  if(!MLAjustes.get().key){ openSettings(true); return; }
+  let text="", images=[], srcLabel="";
+  let boxMode=false;
+  if(state.src==="caja"){ if(!state.boxPhotos.length) return fail("Haz o elige una foto de la caja."); images=state.boxPhotos.map(p=>p.blob); boxMode=true; srcLabel="foto de la caja y conocimiento de la IA"; }
+  if(state.src==="fotos"){ if(!state.photos.length){ return fail("Añade al menos una foto del manual."); } images=state.photos.map(p=>p.blob); srcLabel=state.photos.length+" fotos del manual"; }
+  if(state.src==="pdf"){ if(!state.pdf) return fail("Elige el PDF del reglamento."); }
+  if(state.src==="texto"){ text=$("#inTexto").value.trim(); if(text.length<80) return fail("Pega un poco más de texto de las reglas."); srcLabel="texto pegado"; }
+  if(state.src==="nombre"){ if(!name) return fail("Escribe el nombre del juego."); srcLabel="conocimiento de la IA"; }
+  function fail(m){ err.textContent=m; err.classList.remove("hidden"); }
+
+  show("#vLoad"); startLoadingMsgs();
+  let notesBox="";
+  try{
+    if(state.src==="pdf"){
+      $("#loadTitle").textContent="Abriendo el PDF…";
+      const r=await readPdf(state.pdf, m=>$("#loadMsg").textContent=m);
+      text=r.text; images=r.images; srcLabel = r.scanned ? ("PDF escaneado ("+Math.min(r.total,12)+" de "+r.total+" págs.)") : "PDF del reglamento";
+      $("#loadTitle").textContent="Leyendo el manual…";
+    }
+    let maxImgs=20;
+    if(images.length){
+      try{ const l=await sample.limits(); if(!l || !l.images){ throw {code:"no_images"}; } if(typeof l.images==="number") maxImgs=l.images; else if(l.images && typeof l.images.max==="number") maxImgs=l.images.max; }catch(e){ if(e && e.code==="no_images"){ show("#vHome"); return fail("Esta vista no permite enviar imágenes a la IA. Prueba con el PDF o pegando el texto."); } }
+      images=images.slice(0,maxImgs);
+    }
+    let gameName=name;
+    if(boxMode){
+      $("#loadTitle").textContent="Mirando la caja…"; $("#loadMsg").textContent="Reconociendo el juego";
+      const id=await identifyBox(images, name);
+      if(!id || !id.nombre || id.confianza==="baja"){
+        show("#vHome"); $("#gName").focus();
+        return fail(id && id.nombre ? "No estoy seguro de qué juego es (¿«"+id.nombre+"»?). Escribe el nombre y vuelve a pulsar." : "No he reconocido el juego en la foto. Prueba con la portada de frente y con luz, o escribe el nombre.");
+      }
+      gameName=id.nombre; if(!name) $("#gName").value=id.nombre;
+      $("#loadTitle").textContent="Es «"+id.nombre+"». Preparando la explicación…";
+      if(id.texto_caja) notesBox=id.texto_caja;
+    }
+    if((boxMode || state.src==="nombre") && gameName){
+      let off=await findRules(gameName);
+      if(!off){ $("#loadTitle").textContent="Buscando el reglamento oficial de «"+gameName+"»…"; $("#loadMsg").textContent="Mirando la web de la editorial y BGG"; off=await searchRules(gameName).catch(e=>{ console.warn(e); return null; }); }
+      if(off && off.texto){ lastRulesUsed=off; boxMode=false; images=[]; text=String(off.texto); srcLabel="reglamento oficial"+(off.edicion? " ("+off.edicion+")":""); gameName=off.nombre||gameName; $("#loadTitle").textContent="Tengo el reglamento oficial de «"+gameName+"». Preparando la explicación…"; }
+    }
+    const g = await askGame({name:gameName, text, images, boxMode, boxText:notesBox, style:state.style, players:$("#players").value, notes:$("#notes").value.trim()});
+    g._meta = {estilo:state.style, fuente:srcLabel, pedirManual: /conocimiento de la IA/.test(srcLabel), jugadoresMesa:$("#players").value, creado:Date.now()};
+    g._fuenteTexto = text ? text.slice(0,60000) : "";
+    if(lastRulesUsed && /reglamento oficial/.test(srcLabel)) g._fuentesReglas = arr(lastRulesUsed.fuentes).slice(0,8);
+    state.game=g; state.docId=null; state.chat=[];
+    renderResult();
+    show("#vRes");
+    saveGame();
+  }catch(e){
+    console.error(e);
+    show("#vHome");
+    const code=e && e.code;
+    if(code==="no_key"||code==="bad_key"){ openSettings(true); }
+    fail(code==="no_key" ? "Pon tu clave de Gemini en Ajustes para empezar." :
+         code==="bad_key" ? "La clave de Gemini no es válida. Revísala en Ajustes." :
+         code==="offline" ? "No hay conexión a internet." :
+         code==="rate_limited" ? "Has llegado al límite gratuito de Gemini por ahora. Espera un minuto y vuelve a intentarlo." :
+         (e && e.message==="script") ? "No pude cargar el lector de PDF. Prueba con fotos o pegando el texto." :
+         "Algo ha fallado al crear la explicación. Inténtalo de nuevo.");
+  } finally { stopLoadingMsgs(); }
+}
+
+async function identifyBox(images, hint){
+  const own=col.juegos.filter(j=>!j.expansion).map(j=>j.nombre+(arr(j.alias).length? " ("+arr(j.alias).join(" / ")+")":"")).slice(0,300).join("; ");
+  const r=await sample.json("Estas fotos son de la CAJA de un juego de mesa (portada y quizá la parte de atrás)."+(hint? " El usuario dice que es: «"+hint+"».":"")+
+    (own? " Pista: el usuario tiene estos juegos en su colección; si la caja es uno de ellos, devuelve en 'nombre' el nombre exacto de la lista: "+own+".":"")+
+    " Identifica qué juego es, con su nombre comercial en España si existe, y la edición o expansión si se distingue. Si en la caja se lee información útil (número de jugadores, duración, edad, componentes, resumen de cómo se juega), cópiala resumida en 'texto_caja'. Sé sincero con la confianza: 'alta' solo si lees el título o lo reconoces sin duda."+
+    '\nResponde SOLO JSON: {"nombre":"","editorial":"","es_expansion":false,"confianza":"alta|media|baja","texto_caja":""}', {images, modelTier:"default"});
+  return r;
+}
+
+async function askGame({name,text,images,boxMode,boxText,style,players,notes}){
+  const st=STYLES[style]||STYLES.rapida;
+  let src;
+  if(boxMode){ images=[]; src="Has identificado el juego por una foto de su caja. No hay manual: explica las reglas oficiales de «"+name+"» con tu conocimiento."+(boxText? "\nInformación leída en la caja:\n"+boxText : "")+"\nSi hay detalles de los que no estás seguro, ponlos en 'dudas_manual' y no los inventes."; }
+  else if(text) src="REGLAS DEL JUEGO (texto extraído del manual, puede tener ruido de maquetación):\n<<<\n"+text.slice(0,100000)+"\n>>>";
+  else if(images.length) src="Te adjunto "+images.length+" imágenes con las páginas del manual, en orden. Léelas con atención (pueden estar en cualquier idioma).";
+  else src="No hay manual: usa tu conocimiento del juego «"+name+"». Si no lo conoces bien, dilo claramente en 'gancho' y en 'dudas_manual', y no inventes reglas.";
+  const prompt =
+`Eres un experto explicando juegos de mesa a grupos de amigos. Tu trabajo es convertir un reglamento en una explicación clara, ordenada y fácil de transmitir.
+
+JUEGO: ${name || "(deduce el nombre del manual)"}
+ESTILO: ${st.desc}
+${players? "JUGADORES EN LA MESA: "+players+" (adapta preparación y variantes a ese número).":""}
+${notes? "NOTAS DEL USUARIO: "+notes:""}
+
+${src}
+
+Instrucciones:
+- Escribe TODO en español de España, natural y cercano, aunque el manual esté en otro idioma. Traduce los nombres de componentes si el juego tiene edición en español; si no, deja el original.
+- Sé fiel al reglamento: no inventes reglas. Si algo no está claro, ponlo en "dudas_manual".
+- Orden recomendado para explicar: de qué va → cómo se gana → componentes → preparación → turno → fin y puntuación.
+- "guion": texto para que una persona lo lea en voz alta a la mesa, en segunda persona del plural ("vais a…"), en párrafos cortos (3-8 párrafos según el estilo), sin listas ni emojis.
+- Ajusta la longitud al estilo pedido. En "rápida", listas cortas.
+- Responde SOLO con un objeto JSON válido con esta forma:
+${SCHEMA}`;
+  const opts={modelTier:"default"};
+  if(images.length) opts.images=images;
+  let g;
+  try{ g = await sample.json(prompt, opts); }
+  catch(e){
+    if(e && (e.code==="not_granted"||e.code==="rate_limited")) throw e;
+    const r = await sample(prompt+"\n\nIMPORTANTE: solo el JSON, sin texto antes ni después.", opts);
+    const t=(r && r.text)||""; const a=t.indexOf("{"), b=t.lastIndexOf("}");
+    g = JSON.parse(t.slice(a,b+1));
+  }
+  if(!g || typeof g!=="object") throw new Error("json");
+  if(!g.titulo) g.titulo = name || "Juego";
+  return g;
+}
+
+let loadT=null;
+function startLoadingMsgs(){
+  const msgs=["Barajando las reglas","Contando fichas","Ordenando la preparación","Buscando las reglas que todos olvidan","Escribiendo el guion","Repartiendo turnos","Preparando la chuleta"];
+  let i=0; $("#loadMsg").textContent=msgs[0];
+  loadT=setInterval(()=>{ i=(i+1)%msgs.length; if(!/página/.test($("#loadMsg").textContent)) $("#loadMsg").textContent=msgs[i]; },2600);
+}
+function stopLoadingMsgs(){ clearInterval(loadT); }
+$("#btnGo").addEventListener("click", generate);
+
+/* ---------- result rendering ---------- */
+function renderResult(){
+  const g=state.game;
+  $("#rTitle").textContent=str(g.titulo);
+  const pills=$("#rPills"); pills.textContent="";
+  if(g.jugadores) pills.append(el("span","pill",str(g.jugadores)+" jugadores"));
+  if(g.duracion) pills.append(el("span","pill",str(g.duracion)));
+  if(g.edad) pills.append(el("span","pill","Edad "+str(g.edad)));
+  const d=Math.max(0,Math.min(5,Math.round(Number(g.dificultad)||0)));
+  if(d) pills.append(el("span","pill","Dificultad "+"●".repeat(d)+"○".repeat(5-d)));
+  if(g._meta) pills.append(el("span","pill",(STYLES[g._meta.estilo]||{}).label||""));
+  $("#rHook").textContent=str(g.gancho);
+  $("#rHook").classList.toggle("hidden",!g.gancho);
+  renderExp(); renderGuion(); renderChuleta(); renderDudas();
+  selectTab("exp"); updateAddColBtn();
+}
+function section(color, title){
+  const s=el("section","card sec"); const h=el("h3"); const b=el("span","badge"); b.style.background="var(--"+color+")"; h.append(b, document.createTextNode(title)); s.append(h); return s;
+}
+function list(items, ordered){ const l=el(ordered?"ol":"ul"); items.forEach(i=>l.append(el("li",null,str(i)))); return l; }
+function bggLinks(name, bggId){
+  const q=encodeURIComponent(name);
+  return {
+    bgg: bggId ? "https://boardgamegeek.com/boardgame/"+encodeURIComponent(bggId)+"/x/files" : "https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q="+q,
+    web: "https://www.google.com/search?q="+encodeURIComponent(name+" reglas pdf español")
+  };
+}
+function extLink(text, href, cls){ const a=el("a",cls||"btn small",text); a.href=href; a.target="_blank"; a.rel="noopener"; a.style.textDecoration="none"; return a; }
+function manualUpgradeCard(g){
+  const c=el("section","card stack"); c.style.background="var(--yellow-soft)";
+  c.append(el("h3",null,"¿La afinamos con el manual oficial?"));
+  c.lastChild.style.fontSize="18px";
+  c.append(el("p",null,"No he encontrado el reglamento oficial en internet, así que esta explicación sale de lo que la IA sabe del juego."));
+  const again=el("button","btn small","Buscar el reglamento otra vez"); again.onclick=async()=>{ again.disabled=true; again.textContent="Buscando…"; const off=await searchRules(str(g.titulo)).catch(()=>null); if(off) upgradeWithRules(off); else { again.disabled=false; again.textContent="No lo encuentro. Probar otra vez"; } }; c.append(again);
+  c.append(el("p","note","O, si ya tienes el PDF del reglamento, súbelo tú:"));
+  const cj=findGame(str(g.titulo)); const L=bggLinks(str(g.titulo), cj&&cj.bggId);
+  const row=el("div","row");
+  row.append(extLink("Abrir en BGG", L.bgg), extLink("Buscar el PDF en la web", L.web));
+  const lab=el("label","btn small primary","Subir el PDF"); const fi=el("input"); fi.type="file"; fi.accept="application/pdf,.pdf"; fi.className="hidden"; lab.append(fi); row.append(lab);
+  c.append(row);
+  fi.onchange=()=>{ const f=fi.files[0]; if(f) upgradeWithPdf(f); };
+  findRules(str(g.titulo)).then(off=>{ if(off && off.texto && state.game===g) upgradeWithRules(off); });
+  return c;
+}
+async function upgradeWithRules(off){
+  const old=state.game; if(!sample) return;
+  show("#vLoad"); $("#loadTitle").textContent="Ya tengo el reglamento oficial. Rehaciendo la explicación…"; startLoadingMsgs();
+  try{
+    const g=await askGame({name:off.nombre||str(old.titulo), text:String(off.texto), images:[], style:(old._meta||{}).estilo||"rapida", players:(old._meta||{}).jugadoresMesa||"", notes:""});
+    g._meta=Object.assign({}, old._meta||{}, {fuente:"reglamento oficial"+(off.edicion? " ("+off.edicion+")":""), creado:Date.now()});
+    g._fuentesReglas=arr(off.fuentes).slice(0,8);
+    g._fuenteTexto=String(off.texto).slice(0,60000);
+    state.game=g; state.chat=[]; renderResult(); show("#vRes"); saveGame(); toast("Actualizada con el reglamento oficial");
+  }catch(e){ console.error(e); state.game=old; show("#vRes"); }
+  finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
+}
+async function upgradeWithPdf(file){
+  const old=state.game; if(!sample) return toast("La IA no está disponible aquí");
+  show("#vLoad"); $("#loadTitle").textContent="Leyendo el reglamento oficial…"; startLoadingMsgs();
+  try{
+    const r=await readPdf(file, m=>$("#loadMsg").textContent=m);
+    const est=(old._meta||{}).estilo||"rapida";
+    const g=await askGame({name:str(old.titulo), text:r.text, images:r.images||[], style:est, players:(old._meta||{}).jugadoresMesa||"", notes:""});
+    g._meta=Object.assign({}, old._meta||{}, {fuente: r.scanned? "reglamento en PDF (escaneado)" : "reglamento en PDF", creado:Date.now()});
+    g._fuenteTexto=r.text? r.text.slice(0,60000):"";
+    state.game=g; state.chat=[]; renderResult(); show("#vRes"); saveGame(); toast("Rehecha con el reglamento oficial");
+  }catch(e){ console.error(e); state.game=old; show("#vRes"); toast(e&&e.message==="script"?"No pude abrir el lector de PDF":"No se pudo leer el PDF"); }
+  finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
+}
+function renderExp(){
+  const g=state.game, box=$("#tExp"); box.textContent="";
+  const fuente=((g._meta||{}).fuente||"");
+  if(/conocimiento de la IA/.test(fuente)) box.append(manualUpgradeCard(g));
+  else if(/reglamento oficial/.test(fuente)){ const n=el("div","card"); n.style.background="var(--green-soft)"; n.append(el("b",null,"Explicada con el reglamento oficial."));
+    const fs=arr(g._fuentesReglas); if(fs.length){ n.append(el("p","note","Fuentes consultadas:")); n.lastChild.style.margin="6px 0 0"; const ul=el("ul","srclist"); fs.forEach(f=>{ const li=el("li"); const a=el("a",null,f.titulo||f.url); if(/^https:\/\//.test(f.url||"")){ a.href=f.url; a.target="_blank"; } li.append(a); ul.append(li); }); n.append(ul); }
+    box.append(n); }
+  if(g.objetivo){ const s=section("green","Cómo se gana"); s.append(el("p",null,str(g.objetivo))); box.append(s); }
+  const comp=arr(g.componentes);
+  if(comp.length){ const s=section("yellow","Qué hay en la caja"); const c=el("div","comp");
+    comp.forEach(x=>{ const d=el("div"); d.append(el("b",null, typeof x==="object"? (x.nombre||""):str(x))); if(typeof x==="object" && x.para_que) d.append(el("span",null,x.para_que)); c.append(d); }); s.append(c); box.append(s); }
+  const prep=arr(g.preparacion);
+  if(prep.length){ const s=section("yellow","Preparación"); const u=el("ul","check");
+    prep.forEach(p=>{ const li=el("li"); const lb=el("label"); const cb=el("input"); cb.type="checkbox"; lb.append(cb, el("span",null,str(p))); li.append(lb); u.append(li); });
+    s.append(u, Object.assign(el("p","note","Marca cada paso mientras montáis la partida."),{style:"margin-top:8px"})); box.append(s); }
+  const turno=arr(g.turno);
+  if(turno.length){ const s=section("blue","Cómo es un turno"); const o=el("ol","steps");
+    turno.forEach(t=>{ const li=el("li"); if(typeof t==="object"){ li.append(el("b",null,t.paso||"")); if(t.detalle) li.append(el("span",null,t.detalle)); } else li.textContent=str(t); o.append(li); });
+    s.append(o); box.append(s); }
+  const acc=arr(g.acciones);
+  if(acc.length){ const s=section("blue","Acciones posibles"); const c=el("div","comp");
+    acc.forEach(x=>{ const d=el("div"); d.append(el("b",null,typeof x==="object"?(x.nombre||""):str(x))); if(typeof x==="object"&&x.detalle) d.append(el("span",null,x.detalle)); c.append(d); }); s.append(c); box.append(s); }
+  if(g.fin_partida || arr(g.puntuacion).length){ const s=section("green","Fin de la partida y puntos");
+    if(g.fin_partida) s.append(el("p",null,str(g.fin_partida)));
+    if(arr(g.puntuacion).length){ const l=list(arr(g.puntuacion)); l.style.marginTop="8px"; s.append(l); } box.append(s); }
+  if(arr(g.reglas_olvidadas).length){ const s=section("red","Reglas que todo el mundo olvida"); s.classList.add("hl"); s.append(list(arr(g.reglas_olvidadas))); box.append(s); }
+  if(arr(g.consejos).length){ const s=section("yellow","Consejos para la primera partida"); s.append(list(arr(g.consejos))); box.append(s); }
+  if(arr(g.variantes).length){ const s=section("blue","Según cuántos seáis / variantes"); s.append(list(arr(g.variantes))); box.append(s); }
+  if(arr(g.dudas_manual).length){ const s=section("red","Lo que el manual no deja claro"); s.append(list(arr(g.dudas_manual))); box.append(s); }
+  if(g._meta){ box.append(el("p","note","Fuente: "+(g._meta.fuente||"—")+". La IA puede equivocarse; ante la duda, manda el manual.")); }
+}
+
+/* ---------- guion / presenter ---------- */
+let gIdx=0, speakingAll=false;
+function guionLines(){ const g=state.game; let l=arr(g.guion).map(str); if(!l.length && g.gancho) l=[str(g.gancho)]; return l; }
+function renderGuion(){
+  const box=$("#tGuion"); box.textContent=""; gIdx=0;
+  const lines=guionLines();
+  const c=el("section","card pres");
+  const top=el("div","row"); top.append(el("span","count")); const sp=el("span","spacer"); top.append(sp);
+  const rate=el("select","input"); rate.id="rate"; rate.style.width="auto"; rate.style.padding="6px 10px";
+  [["0.85","Lento"],["1","Normal"],["1.2","Rápido"]].forEach(([v,t])=>{ const o=el("option",null,t); o.value=v; if(v==="1") o.selected=true; rate.append(o); });
+  rate.onchange=()=>{ try{ tts && tts.setRate(Number(rate.value)); }catch(e){} };
+  rate.classList.add("ttsOnly"); top.append(rate);
+  const dots=el("div","dots"); const txt=el("div","txt");
+  const ctrl=el("div","ctrl");
+  const prev=el("button","btn","Anterior"); const next=el("button","btn","Siguiente");
+  const play=el("button","play ttsOnly","▶"); play.id="playBtn"; play.setAttribute("aria-label","Escuchar el guion");
+  const mid=el("div"); mid.style.textAlign="center"; mid.append(play);
+  ctrl.append(prev, mid, next);
+  c.append(top, dots, txt, ctrl);
+  const help=el("p","note ttsOnly","▶ lee todo el guion en voz alta desde la tarjeta actual. También puedes leerlo tú pasando tarjetas.");
+  box.append(c, help);
+  // full text
+  const all=section("blue","Guion completo"); lines.forEach(p=>{ const q=el("p",null,p); q.style.marginBottom="10px"; all.append(q); });
+  const cp=el("button","btn small","Copiar guion"); cp.onclick=()=>copy(str(state.game.titulo)+"\n\n"+lines.join("\n\n")); all.append(cp); box.append(all);
+  function paint(){
+    top.querySelector(".count").textContent="Tarjeta "+(gIdx+1)+" de "+lines.length;
+    txt.textContent=lines[gIdx]||"";
+    dots.textContent=""; lines.forEach((_,i)=>{ const b=el("button", i===gIdx?"on":""); b.setAttribute("aria-label","Ir a la tarjeta "+(i+1)); b.onclick=()=>{ stopTts(); gIdx=i; paint(); }; dots.append(b); });
+    prev.disabled=gIdx===0; next.disabled=gIdx>=lines.length-1;
+  }
+  prev.onclick=()=>{ stopTts(); if(gIdx>0){gIdx--;paint();} };
+  next.onclick=()=>{ stopTts(); if(gIdx<lines.length-1){gIdx++;paint();} };
+  c.tabIndex=0; c.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") next.click(); if(e.key==="ArrowLeft") prev.click(); });
+  play.onclick=async()=>{
+    if(!tts) return;
+    if(speakingAll){ stopTts(); return; }
+    speakingAll=true; play.textContent="■"; txt.classList.add("speaking");
+    try{
+      tts.setRate && tts.setRate(Number(rate.value));
+      const rest=lines.slice(gIdx).map((t,i)=>({text:t.slice(0,2000), id:String(gIdx+i), language:"es"}));
+      await tts.speak(rest, {rate:Number(rate.value)});
+    }catch(e){ if(e && e.code==="rate_limited") toast("Espera un momento y vuelve a probar"); }
+    speakingAll=false; play.textContent="▶"; txt.classList.remove("speaking");
+  };
+  renderGuion.paint=paint; paint(); renderTtsControls();
+}
+function stopTts(){ if(tts && speakingAll){ try{ tts.stop(); }catch(e){} } }
+let ttsHooked=false;
+function renderTtsControls(){
+  document.querySelectorAll(".ttsOnly").forEach(n=>n.classList.toggle("hidden",!tts));
+  document.querySelectorAll(".speak").forEach(n=>n.classList.toggle("hidden",!tts));
+  if(tts && !ttsHooked){ ttsHooked=true;
+    try{ tts.onLine(({id})=>{ if(speakingAll && id!=null && renderGuion.paint){ gIdx=Number(id); renderGuion.paint(); } }); }catch(e){}
+    try{ tts.onState(({state:s, reason})=>{ if(s==="idle"){ speakingAll=false; const p=$("#playBtn"); if(p) p.textContent="▶"; const t=document.querySelector(".pres .txt"); if(t) t.classList.remove("speaking"); } if(reason==="not_granted"){ tts=null; renderTtsControls(); } }); }catch(e){}
+  }
+}
+
+/* ---------- chuleta ---------- */
+function chuletaData(){
+  const g=state.game, ch=g.chuleta||{};
+  return {
+    turno: arr(ch.turno).length? arr(ch.turno) : arr(g.turno).map(t=>typeof t==="object"? t.paso : str(t)),
+    puntos: arr(ch.puntos).length? arr(ch.puntos) : arr(g.puntuacion),
+    recuerda: arr(ch.recuerda).length? arr(ch.recuerda) : arr(g.reglas_olvidadas)
+  };
+}
+function chuletaText(){
+  const g=state.game, c=chuletaData();
+  let t="🎲 "+str(g.titulo)+" — chuleta\n";
+  if(g.objetivo) t+="\n🏆 Objetivo: "+str(g.objetivo)+"\n";
+  if(c.turno.length) t+="\n🔁 Turno:\n"+c.turno.map((x,i)=>(i+1)+". "+str(x)).join("\n")+"\n";
+  if(g.fin_partida) t+="\n🏁 Fin: "+str(g.fin_partida)+"\n";
+  if(c.puntos.length) t+="\n⭐ Puntos:\n"+c.puntos.map(x=>"• "+str(x)).join("\n")+"\n";
+  if(c.recuerda.length) t+="\n⚠️ Recuerda:\n"+c.recuerda.map(x=>"• "+str(x)).join("\n")+"\n";
+  return t;
+}
+function renderChuleta(){
+  const g=state.game, c=chuletaData(), box=$("#tChuleta"); box.textContent="";
+  const card=el("section","card cheat");
+  const h=el("h2",null,str(g.titulo)); h.style.fontSize="22px"; h.style.marginBottom="10px"; card.append(h);
+  if(g.objetivo){ card.append(el("h4",null,"Objetivo"), el("p",null,str(g.objetivo))); card.lastChild.style.margin="0"; }
+  if(c.turno.length){ card.append(el("h4",null,"En tu turno"), list(c.turno,true)); }
+  if(g.fin_partida){ card.append(el("h4",null,"Fin"), el("p",null,str(g.fin_partida))); card.lastChild.style.margin="0"; }
+  if(c.puntos.length){ card.append(el("h4",null,"Puntos"), list(c.puntos)); }
+  if(c.recuerda.length){ card.append(el("h4",null,"Que no se te olvide"), list(c.recuerda)); }
+  box.append(card);
+  const row=el("div","row"); const b=el("button","btn teal","Compartir chuleta"); b.onclick=async()=>{ if(!(await MLShare(str(g.titulo),chuletaText()))) copy(chuletaText()); }; row.append(b);
+  box.append(row, el("p","note","Déjala abierta en el móvil en el centro de la mesa durante la primera partida."));
+}
+
+/* ---------- dudas (chat) ---------- */
+function renderDudas(){
+  const box=$("#tDudas"); box.textContent="";
+  const chat=el("div","chat"); chat.id="chatBox";
+  const intro=el("div","msg ai","¡Pregúntame cualquier duda sobre "+str(state.game.titulo)+"! Respondo con lo que dice el manual, y si no lo dice, te lo digo.");
+  chat.append(intro);
+  state.chat.forEach(m=>chat.append(msgEl(m.role,m.content)));
+  const sugs=el("div","sugs"); sugs.style.margin="10px 0";
+  const qs=arr(state.game.faq).map(f=>typeof f==="object"? f.p : str(f)).filter(Boolean).slice(0,4);
+  ["¿Quién empieza?","¿Qué pasa si hay empate?"].forEach(q=>{ if(qs.length<6) qs.push(q); });
+  qs.forEach(q=>{ const b=el("button","chip",q); b.onclick=()=>sendQ(q); sugs.append(b); });
+  const ask=el("form","ask");
+  const inp=el("input","input"); inp.id="qInput"; inp.placeholder="Escribe tu duda…"; inp.autocomplete="off";
+  const mic=el("button","iconbtn","🎤"); mic.type="button"; mic.id="micBtn"; mic.setAttribute("aria-label","Dictar pregunta"); if(!dict) mic.classList.add("hidden");
+  const send=el("button","iconbtn","➤"); send.type="submit"; send.setAttribute("aria-label","Enviar");
+  ask.append(inp, mic, send);
+  ask.addEventListener("submit", e=>{ e.preventDefault(); const q=inp.value.trim(); if(q){ inp.value=""; sendQ(q); } });
+  mic.onclick=()=>toggleDict(inp, mic);
+  box.append(chat, sugs, ask);
+}
+function msgEl(role, content){
+  const m=el("div","msg "+(role==="user"?"me":"ai"), content);
+  if(role!=="user"){ const s=el("button","speak","🔊 Escuchar"); if(!tts) s.classList.add("hidden"); s.onclick=()=>{ if(tts) tts.speak(content.slice(0,2000),{language:"es"}).catch(()=>{}); }; m.append(document.createElement("br"), s); }
+  return m;
+}
+let listening=false;
+function toggleDict(inp, mic){
+  if(!dict) return;
+  if(listening){ dict.stop().catch(()=>{}); return; }
+  let base=inp.value ? inp.value+" " : "";
+  try{
+    dict.onPartial(({text})=>{ inp.value=base+text; });
+    dict.onFinal(({text})=>{ base+=text+" "; inp.value=base; });
+    dict.onState(({state:s})=>{ listening = s==="listening"; mic.classList.toggle("rec",listening); if(!listening && inp.value.trim()){ inp.focus(); } });
+  }catch(e){}
+  dict.start().catch(e=>{ if(e && e.code==="not_granted"){ dict=null; mic.classList.add("hidden"); } });
+}
+let chatBusy=false;
+async function sendQ(q){
+  if(chatBusy) return;
+  if(!sample){ toast("La IA no está disponible aquí"); return; }
+  chatBusy=true;
+  const chat=$("#chatBox");
+  state.chat.push({role:"user",content:q}); chat.append(msgEl("user",q));
+  const ai=el("div","msg ai","Pensando…"); chat.append(ai); ai.scrollIntoView({behavior:"smooth",block:"end"});
+  const g=state.game;
+  const ctx="Eres el árbitro amable de una partida de «"+str(g.titulo)+"». Responde dudas de reglas en español de España, breve (1-4 frases), claro y sin rodeos. Basa tus respuestas en las reglas de abajo. Si las reglas no lo cubren, dilo y da la interpretación más razonable indicando que es una sugerencia. No uses markdown.\n\nREGLAS:\n"+
+    (g._fuenteTexto ? g._fuenteTexto.slice(0,45000)+"\n\nRESUMEN:\n" : "")+str(g.referencia)+
+    "\n\nEXPLICACIÓN PREPARADA:\n"+JSON.stringify({objetivo:g.objetivo,preparacion:g.preparacion,turno:g.turno,acciones:g.acciones,fin:g.fin_partida,puntuacion:g.puntuacion,faq:g.faq}).slice(0,15000);
+  const msgs=[{role:"user",content:ctx},{role:"assistant",content:"Entendido. ¿Cuál es la duda?"}].concat(state.chat.slice(-10));
+  try{
+    const r=await sample(msgs,{cache:false, modelTier:"default", onText:({text})=>{ ai.textContent=text; }});
+    const ans=(r&&r.text)||"No tengo respuesta, prueba a reformular.";
+    ai.replaceWith(msgEl("assistant",ans)); state.chat.push({role:"assistant",content:ans});
+    chat.lastChild.scrollIntoView({behavior:"smooth",block:"end"});
+  }catch(e){
+    state.chat.pop();
+    ai.textContent = e&&e.code==="rate_limited" ? "Demasiadas preguntas seguidas, espera un momento." : e&&e.code==="not_granted" ? "Necesito permiso para usar la IA. Vuelve a preguntar y acéptalo." : "No he podido responder. Inténtalo otra vez.";
+  }
+  chatBusy=false;
+}
+
+/* ---------- tabs & actions ---------- */
+document.querySelector(".tabs").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) selectTab(b.dataset.tab); });
+function selectTab(t){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===t));
+  $("#tExp").classList.toggle("hidden",t!=="exp"); $("#tGuion").classList.toggle("hidden",t!=="guion");
+  $("#tChuleta").classList.toggle("hidden",t!=="chuleta"); $("#tDudas").classList.toggle("hidden",t!=="dudas");
+  if(t!=="guion") stopTts();
+}
+function fullText(){
+  const g=state.game; let t="🎲 "+str(g.titulo)+"\n";
+  if(g.gancho) t+="\n"+str(g.gancho)+"\n";
+  if(g.objetivo) t+="\n🏆 CÓMO SE GANA\n"+str(g.objetivo)+"\n";
+  if(arr(g.preparacion).length) t+="\n🧰 PREPARACIÓN\n"+arr(g.preparacion).map((x,i)=>(i+1)+". "+str(x)).join("\n")+"\n";
+  if(arr(g.turno).length) t+="\n🔁 TURNO\n"+arr(g.turno).map((x,i)=>(i+1)+". "+(typeof x==="object"? (x.paso||"")+(x.detalle?": "+x.detalle:"") : str(x))).join("\n")+"\n";
+  if(g.fin_partida) t+="\n🏁 FIN\n"+str(g.fin_partida)+"\n";
+  if(arr(g.puntuacion).length) t+="\n⭐ PUNTOS\n"+arr(g.puntuacion).map(x=>"• "+str(x)).join("\n")+"\n";
+  if(arr(g.reglas_olvidadas).length) t+="\n⚠️ QUE NO SE OLVIDE\n"+arr(g.reglas_olvidadas).map(x=>"• "+str(x)).join("\n")+"\n";
+  return t;
+}
+$("#btnCopyAll").onclick=()=>copy(fullText());
+$("#goHome").onclick=()=>{ stopTts(); show("#vHome"); loadLibrary(); };
+
+// regenerate
+let redoStyle="completa";
+$("#btnRedo").onclick=()=>{
+  const box=$("#redoChips"); box.textContent=""; redoStyle = state.game._meta && state.game._meta.estilo==="completa" ? "rapida" : "completa";
+  Object.entries(STYLES).forEach(([k,v])=>{ const b=el("button","chip",v.label); b.setAttribute("aria-pressed",k===redoStyle); b.onclick=()=>{ redoStyle=k; box.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b)); }; box.append(b); });
+  $("#redoModal").classList.remove("hidden");
+};
+$("#redoCancel").onclick=()=>$("#redoModal").classList.add("hidden");
+$("#redoOk").onclick=async()=>{
+  $("#redoModal").classList.add("hidden");
+  const old=state.game; if(!sample) return toast("La IA no está disponible aquí");
+  show("#vLoad"); $("#loadTitle").textContent="Reescribiendo la explicación…"; startLoadingMsgs();
+  try{
+    const text = old._fuenteTexto || ("Resumen fiel de las reglas:\n"+str(old.referencia));
+    const g=await askGame({name:str(old.titulo), text, images:[], style:redoStyle, players:(old._meta||{}).jugadoresMesa||"", notes:""});
+    g._meta=Object.assign({}, old._meta||{}, {estilo:redoStyle, creado:Date.now()});
+    g._fuenteTexto=old._fuenteTexto||""; if(!g.referencia) g.referencia=old.referencia;
+    state.game=g; state.chat=[]; renderResult(); show("#vRes"); saveGame();
+  }catch(e){ console.error(e); state.game=old; show("#vRes"); toast("No se pudo regenerar"); }
+  finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
+};
+
+/* ---------- library (db privado por persona, con respaldo local) ---------- */
+function libRef(){ return (db && uid) ? db.collection("data/users/"+uid) : null; }
+async function saveGame(){
+  const g=state.game; const id = state.docId || ("juego_"+Date.now());
+  state.docId=id;
+  const doc = {tipo:"juego", titulo:str(g.titulo), creado:(g._meta&&g._meta.creado)||Date.now(), datos: JSON.stringify(g).slice(0,240000)};
+  linkExplained(str(g.titulo), id);
+  const ref=libRef();
+  if(ref){
+    try{ await ref.doc(id).set(doc); toast("Explicación guardada"); return; }
+    catch(e){ if(e && e.code==="quota_exceeded") toast("Biblioteca llena: borra algún juego"); }
+  }
+  const loc=lsGet("mesalista_lib")||{}; loc[id]=doc;
+  const keys=Object.keys(loc).sort((a,b)=>loc[b].creado-loc[a].creado); while(keys.length>15){ delete loc[keys.pop()]; }
+  if(lsSet("mesalista_lib",loc)) toast("Guardado en este dispositivo");
+}
+async function loadLibrary(){
+  const box=$("#lib"); const st=$("#libState");
+  let items=[];
+  const ref=libRef();
+  if(ref){
+    st.textContent="Cargando…";
+    try{
+      const timer=new Promise((_,rej)=>setTimeout(()=>rej({code:"timeout"}),10000));
+      const snap=await Promise.race([ref.where("tipo","==","juego").limit(200).get(), timer]);
+      items=snap.docs.map(d=>({id:d.id, ...d.data()}));
+      st.textContent="";
+    }catch(e){ st.textContent = e && e.code==="timeout" ? "No se pudo cargar ahora" : ""; }
+  }
+  const loc=lsGet("mesalista_lib")||{};
+  Object.entries(loc).forEach(([id,d])=>{ if(!items.find(x=>x.id===id)) items.push({id,...d,_local:true}); });
+  items.sort((a,b)=>(b.creado||0)-(a.creado||0));
+  box.textContent="";
+  if(!items.length){ box.append(el("p","note","Aquí aparecerán los juegos que expliques, para volver a ellos cuando queráis.")); return; }
+  items.forEach(it=>{
+    const b=el("div","libitem"); b.setAttribute("role","button"); b.tabIndex=0;
+    const av=el("div","av",(it.titulo||"?").trim().charAt(0).toUpperCase()); av.style.background=colorFor(it.titulo||"?");
+    const info=el("div"); info.append(el("b",null,it.titulo||"Juego"));
+    let meta=""; try{ const g=JSON.parse(it.datos); meta=((STYLES[(g._meta||{}).estilo]||{}).label||"")+", "; }catch(e){}
+    info.append(el("span",null, meta + new Date(it.creado||Date.now()).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"})));
+    const del=el("button","del","🗑"); del.setAttribute("aria-label","Borrar");
+    del.onclick=ev=>{ ev.stopPropagation(); confirmDelete(it); };
+    b.append(av,info,del);
+    const open=()=>{ try{ state.game=JSON.parse(it.datos); state.docId=it.id; state.chat=[]; renderResult(); show("#vRes"); }catch(e){ toast("No se pudo abrir"); } };
+    b.onclick=open; b.onkeydown=e=>{ if(e.key==="Enter") open(); };
+    box.append(b);
+  });
+}
+function confirmDelete(it){
+  const m=el("div","modal"); const c=el("div","card stack");
+  c.append(el("h2",null,"¿Borrar «"+(it.titulo||"juego")+"»?"), el("p","note","Se borrará esta explicación. No se puede deshacer."));
+  const row=el("div","row"); const no=el("button","btn","Cancelar"); const yes=el("button","btn primary","Borrar");
+  row.append(no, el("span","spacer"), yes); c.append(row); m.append(c); document.body.append(m);
+  no.onclick=()=>m.remove();
+  yes.onclick=async()=>{ m.remove();
+    if(it._local){ const loc=lsGet("mesalista_lib")||{}; delete loc[it.id]; lsSet("mesalista_lib",loc); }
+    else { const ref=libRef(); if(ref){ try{ await ref.doc(it.id).delete(); }catch(e){ toast("No se pudo borrar"); } } }
+    loadLibrary();
+  };
+}
+/* ================= COLECCIÓN ================= */
+const col = { juegos:[], loaded:false, filter:"all" };
+function norm(s){ return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
+function findGame(name){
+  const n=norm(name); if(!n) return null;
+  return col.juegos.find(j=>norm(j.nombre)===n) || col.juegos.find(j=>arr(j.alias).some(x=>norm(x)===n)) ||
+         col.juegos.find(j=>{ const m=norm(j.nombre); return m.length>3 && n.length>3 && (m.startsWith(n+" ")||n.startsWith(m+" ")||m.startsWith(n+":")); }) || null;
+}
+function colDocRef(){ return (db && uid) ? db.doc("data/users/"+uid+"/coleccion") : null; }
+async function colLoad(){
+  let got=null; const ref=colDocRef();
+  if(ref){
+    try{
+      const snap=await Promise.race([ref.get(), new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),10000))]);
+      if(snap.exists){ const d=snap.data(); got=JSON.parse(d.juegos||"[]"); }
+    }catch(e){}
+  }
+  if(!got){ got=lsGet("mesalista_col"); }
+  if((!got || !got.length) && window.SEED_COLECCION && !lsGet("ml_seed_hecho")){
+    got=SEED_COLECCION.juegos.map((j,i)=>Object.assign({id:"bgg"+j.bggId, añadido:Date.now()-i},j));
+    lsSet("mesalista_col", got); lsSet("ml_seed_hecho",true);
+  }
+  col.juegos=Array.isArray(got)? got : []; col.loaded=true;
+  renderCol();
+}
+let colSaving=Promise.resolve(), colTimer=null;
+function colSave(){
+  lsSet("mesalista_col", col.juegos);
+  clearTimeout(colTimer);
+  colTimer=setTimeout(()=>{
+    const ref=colDocRef(); if(!ref) return;
+    const body={tipo:"coleccion", actualizado:Date.now(), juegos:JSON.stringify(col.juegos).slice(0,250000)};
+    colSaving=colSaving.then(()=>ref.set(body)).catch(e=>{ if(e&&e.code==="quota_exceeded") toast("La colección es demasiado grande para guardarla"); });
+  },600);
+  renderCol();
+}
+function newId(){ return "g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function addGames(list){
+  let added=0, dup=0;
+  for(const g of list){
+    if(!g.nombre || !String(g.nombre).trim()) continue;
+    const ex=findGame(g.nombre);
+    if(ex){ dup++; ["anio","minJ","maxJ","tiempo","edad","bggId"].forEach(k=>{ if(ex[k]==null && g[k]!=null) ex[k]=g[k]; }); continue; }
+    col.juegos.push(Object.assign({id:newId(), añadido:Date.now()}, g, {nombre:String(g.nombre).trim()}));
+    added++;
+  }
+  colSave();
+  return {added,dup};
+}
+function linkExplained(title, docId){
+  const g=findGame(title); if(!g) return;
+  g.explicadoId=docId; colSave();
+}
+function updateAddColBtn(){
+  const b=$("#btnAddCol"); if(!b||!state.game) return;
+  b.classList.toggle("hidden", !col.loaded || !!findGame(state.game.titulo));
+}
+$("#btnAddCol").onclick=()=>{
+  const g=state.game; const n=Number(String(g.jugadores||"").match(/\d+/)?.[0])||null; const all=String(g.jugadores||"").match(/\d+/g)||[];
+  addGames([{nombre:str(g.titulo), minJ:n, maxJ: all.length? Number(all[all.length-1]):null, tiempo: Number(String(g.duracion||"").match(/\d+/g)?.slice(-1)[0])||null, explicadoId:state.docId}]);
+  toast("Añadido a tu colección"); updateAddColBtn();
+};
+
+function fmtPlayers(j){ if(j.minJ&&j.maxJ) return j.minJ===j.maxJ? j.minJ+"" : j.minJ+"–"+j.maxJ; return j.minJ||j.maxJ||""; }
+function renderCol(){
+  const n=col.juegos.length;
+  $("#colCount").textContent = n? "("+n+")" : "";
+  $("#colStat").textContent = n+(n===1?" juego":" juegos");
+  const dl=$("#colList"); dl.textContent=""; col.juegos.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).forEach(j=>{ const o=el("option"); o.value=j.nombre; dl.append(o); });
+  $("#pickCard").classList.toggle("hidden", n===0);
+  const grid=$("#colGrid"); grid.textContent="";
+  if(!n){ const c=el("div","card"); c.style.gridColumn="1/-1";
+    c.append(el("b",null,"Tu colección está vacía"), el("p","note","Pulsa «Importar juegos»: puedes subir el CSV de BoardGameGeek, pegar una lista o hacer una foto a tu estantería."));
+    grid.append(c); updateAddColBtn(); return; }
+  const q=norm($("#colSearch").value);
+  let list=col.juegos.filter(j=>!q || norm(j.nombre).includes(q));
+  if(col.filter==="exp") list=list.filter(j=>j.explicadoId);
+  if(col.filter==="noexp") list=list.filter(j=>!j.explicadoId);
+  if(col.filter==="fav") list=list.filter(j=>j.fav);
+  const s=$("#colSort").value;
+  list.sort((a,b)=> s==="new" ? (b.añadido||0)-(a.añadido||0) :
+                    s==="time" ? (a.tiempo||9999)-(b.tiempo||9999) :
+                    s==="exp" ? ((b.explicadoId?1:0)-(a.explicadoId?1:0)) || a.nombre.localeCompare(b.nombre,"es") :
+                    a.nombre.localeCompare(b.nombre,"es"));
+  if(!list.length){ grid.append(el("p","note","No hay juegos con ese filtro.")); }
+  list.forEach(j=>{
+    const c=el("button","gcard");
+    const top=el("div","top"); const av=el("div","av",j.nombre.charAt(0).toUpperCase()); av.style.background=colorFor(j.nombre);
+    top.append(av, el("b",null,j.nombre)); c.append(top);
+    const meta=el("div","meta"); const p=fmtPlayers(j);
+    if(p) meta.append(el("span",null,p+" jug.")); if(j.tiempo) meta.append(el("span",null,j.tiempo+" min")); if(j.anio) meta.append(el("span",null,j.anio));
+    c.append(meta);
+    const tags=el("div","row"); tags.style.gap="6px";
+    if(j.explicadoId) tags.append(el("span","tag","Explicado"));
+    if(j.fav) tags.append(el("span","tag fav","Favorito"));
+    if(tags.childNodes.length) c.append(tags);
+    c.onclick=()=>openGameModal(j);
+    grid.append(c);
+  });
+  updateAddColBtn();
+}
+$("#colSearch").addEventListener("input", renderCol);
+$("#colSort").addEventListener("change", renderCol);
+$("#colFilters").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; col.filter=b.dataset.f; $("#colFilters").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderCol(); });
+$("#mainNav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; stopTts(); if(b.dataset.go==="col"){ show("#vCol"); renderCol(); } else { show("#vHome"); loadLibrary(); } });
+$("#btnExportCol").onclick=()=>{ if(!col.juegos.length) return toast("La colección está vacía"); copy("🎲 Mi colección ("+col.juegos.length+")\n"+col.juegos.map(j=>j.nombre).sort((a,b)=>a.localeCompare(b,"es")).map(n=>"• "+n).join("\n")); };
+
+function modal(){ const m=el("div","modal"); const c=el("div","card stack wide"); m.append(c); m.addEventListener("click",e=>{ if(e.target===m) m.remove(); }); document.body.append(m); return {m,c}; }
+
+/* ---- ficha de un juego ---- */
+function numInput(label, val, ph){ const d=el("div"); const l=el("label","lbl",label); const i=el("input","input"); i.type="number"; i.min="0"; i.inputMode="numeric"; i.placeholder=ph||""; if(val!=null) i.value=val; d.append(l,i); return {d,i}; }
+function openGameModal(j){
+  const isNew=!j; j = j || {nombre:""};
+  const {m,c}=modal();
+  c.append(el("h2",null,isNew?"Añadir juego":j.nombre)); c.firstChild.style.fontSize="22px";
+  const nameBox=el("div"); const nl=el("label","lbl","Nombre"); const ni=el("input","input"); ni.value=j.nombre||""; nameBox.append(nl,ni); c.append(nameBox);
+  const g3=el("div","grid3"); const a=numInput("Mín. jug.",j.minJ,"2"), b=numInput("Máx. jug.",j.maxJ,"4"), t=numInput("Minutos",j.tiempo,"45"); g3.append(a.d,b.d,t.d); c.append(g3);
+  const notesBox=el("div"); const nl2=el("label","lbl","Notas"); const nt=el("input","input"); nt.placeholder="Ej.: le falta una carta, prestado a Juan…"; nt.value=j.notas||""; notesBox.append(nl2,nt); c.append(notesBox);
+  const favL=el("label"); favL.style.cssText="display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer"; const fav=el("input"); fav.type="checkbox"; fav.checked=!!j.fav; fav.style.cssText="width:20px;height:20px;accent-color:var(--yellow)"; favL.append(fav, document.createTextNode("Favorito")); c.append(favL);
+  if(!isNew){ const L=bggLinks(j.nombre, j.bggId); const r=el("div","row"); r.append(extLink("Manual en BGG", L.bgg), extLink("Buscar reglas en la web", L.web)); c.append(r); }
+  const ai=el("button","btn small","Completar jugadores y duración con IA"); if(!sample) ai.classList.add("hidden");
+  ai.onclick=async()=>{ if(!ni.value.trim()) return toast("Escribe el nombre"); ai.disabled=true; ai.textContent="Buscando…";
+    try{ const r=await enrich([{nombre:ni.value.trim()}]); const x=r[0]||{}; if(x.minJ) a.i.value=x.minJ; if(x.maxJ) b.i.value=x.maxJ; if(x.tiempo) t.i.value=x.tiempo; if(x.nombre) ni.value=x.nombre; j._anio=x.anio; }
+    catch(e){ toast("No pude completarlo"); } ai.disabled=false; ai.textContent="Completar jugadores y duración con IA"; };
+  c.append(ai);
+  const row=el("div","row");
+  if(!isNew){ const del=el("button","btn small","Borrar"); del.onclick=()=>{ if(del.dataset.sure){ col.juegos=col.juegos.filter(x=>x!==j); colSave(); m.remove(); toast("Quitado de la colección"); } else { del.dataset.sure="1"; del.textContent="¿Seguro? Pulsa otra vez"; } }; row.append(del); }
+  row.append(el("span","spacer"));
+  const save=el("button","btn small",isNew?"Añadir":"Guardar");
+  save.onclick=()=>{
+    const nm=ni.value.trim(); if(!nm) return toast("Escribe el nombre");
+    const vals={nombre:nm, minJ:Number(a.i.value)||null, maxJ:Number(b.i.value)||null, tiempo:Number(t.i.value)||null, notas:nt.value.trim(), fav:fav.checked};
+    if(isNew){ if(j._anio) vals.anio=j._anio; const r=addGames([vals]); toast(r.added? "Añadido":"Ya lo tenías"); }
+    else { Object.assign(j, vals); colSave(); toast("Guardado"); }
+    m.remove();
+  };
+  row.append(save); c.append(row);
+  if(!isNew){
+    const ex=el("button","btn primary block", j.explicadoId? "Ver la explicación" : "Explicar este juego");
+    ex.onclick=()=>{ m.remove(); if(j.explicadoId) openExplained(j.explicadoId, j.nombre); else explainFromCol(j.nombre); };
+    c.append(ex);
+  } else ni.focus();
+}
+$("#btnAddOne").onclick=()=>openGameModal(null);
+function explainFromCol(name){
+  show("#vHome"); $("#gName").value=name;
+  toast("Sube el manual, o elige «Solo nombre»");
+}
+async function openExplained(id, name){
+  let raw=null; const ref=libRef();
+  if(ref){ try{ const s=await ref.doc(id).get(); if(s.exists) raw=s.data().datos; }catch(e){} }
+  if(!raw){ const loc=lsGet("mesalista_lib")||{}; if(loc[id]) raw=loc[id].datos; }
+  if(!raw){ const g=findGame(name); if(g){ delete g.explicadoId; colSave(); } toast("No encuentro esa explicación; vuelve a crearla"); return explainFromCol(name); }
+  try{ state.game=JSON.parse(raw); state.docId=id; state.chat=[]; renderResult(); show("#vRes"); }catch(e){ toast("No se pudo abrir"); }
+}
+
+/* ---- IA: completar datos ---- */
+async function enrich(items){
+  if(!sample) return [];
+  const out=[];
+  for(let s=0;s<items.length;s+=40){
+    const chunk=items.slice(s,s+40);
+    const prompt="Eres experto en juegos de mesa. Para cada juego de la lista, da los datos de la caja de su edición más común: jugadores mínimos y máximos, duración típica en minutos y año. Si el nombre tiene erratas, corrígelo en 'nombre' (usa el nombre con el que se vende en España si existe). Si no reconoces un juego, deja sus datos en null y el nombre tal cual. No inventes.\n\nLISTA:\n"+chunk.map((x,i)=>i+". "+x.nombre).join("\n")+
+      '\n\nResponde SOLO con JSON: {"juegos":[{"i":0,"nombre":"","minJ":2,"maxJ":4,"tiempo":45,"anio":2010}]}';
+    const r=await sample.json(prompt,{modelTier:"quick"});
+    const arrR=(r&&r.juegos)||[];
+    chunk.forEach((x,i)=>{ const f=arrR.find(y=>Number(y.i)===i)||{}; out.push({nombre:f.nombre||x.nombre, minJ:Number(f.minJ)||null, maxJ:Number(f.maxJ)||null, tiempo:Number(f.tiempo)||null, anio:Number(f.anio)||null}); });
+  }
+  return out;
+}
+
+/* ---- importar ---- */
+function parseCSV(t){
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','||ch===';'&&!t.slice(0,200).includes(',')) { row.push(f); f=""; }
+    else if(ch==='\n'){ row.push(f); rows.push(row); row=[]; f=""; }
+    else if(ch!=='\r') f+=ch;
+  }
+  if(f||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function fromCSV(text, onlyOwn){
+  const rows=parseCSV(text.replace(/^﻿/,"")); if(!rows.length) return {items:[], bgg:false};
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  const ix=k=>h.indexOf(k);
+  const iName=[ix("objectname"),ix("nombre"),ix("name"),ix("title"),ix("juego")].find(i=>i>=0);
+  const bgg=ix("objectname")>=0;
+  if(iName==null){ return {items:rows.map(r=>({nombre:r[0]})), bgg:false}; }
+  const iOwn=ix("own"), iMin=ix("minplayers"), iMax=ix("maxplayers"), iT=[ix("playingtime"),ix("maxplaytime")].find(i=>i>=0), iY=ix("yearpublished"), iId=ix("objectid"), iPlays=ix("numplays"), iType=ix("objecttype");
+  const items=[];
+  rows.slice(1).forEach(r=>{
+    if(bgg && onlyOwn && iOwn>=0 && r[iOwn]!=="1") return;
+    if(iType>=0 && r[iType] && r[iType]!=="thing") return;
+    const it={nombre:(r[iName]||"").trim()};
+    if(!it.nombre) return;
+    if(iMin>=0) it.minJ=Number(r[iMin])||null; if(iMax>=0) it.maxJ=Number(r[iMax])||null;
+    if(iT!=null) it.tiempo=Number(r[iT])||null; if(iY>=0) it.anio=Number(r[iY])||null;
+    if(iId>=0 && /^\d+$/.test(r[iId]||"")) it.bggId=r[iId];
+    if(iPlays>=0) it.partidas=Number(r[iPlays])||0;
+    items.push(it);
+  });
+  return {items, bgg};
+}
+$("#btnImport").onclick=()=>{
+  const {m,c}=modal();
+  c.append(el("h2",null,"Importar juegos")); c.firstChild.style.fontSize="22px";
+  const seg=el("div","seg"); seg.style.gridTemplateColumns="repeat(3,1fr)";
+  const opts=[["usuario","👤","Usuario BGG"],["bgg","🎲","CSV de BGG"],["lista","📝","Pegar lista"],["foto","📷","Foto estantería"]];
+  let mode="usuario"; seg.style.gridTemplateColumns="repeat(4,1fr)";
+  opts.forEach(([k,ic,t])=>{ const b=el("button"); b.setAttribute("aria-pressed",k===mode); b.append(el("span","ic",ic), document.createTextNode(t)); b.onclick=()=>{ mode=k; seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b)); paint(); }; seg.append(b); });
+  c.append(seg);
+  const body=el("div","stack"); c.append(body);
+  const prev=el("div","stack"); c.append(prev);
+  const close=el("button","btn small","Cerrar"); close.onclick=()=>m.remove(); c.append(close);
+  let found=[], needEnrich=false;
+
+  function paint(){
+    body.textContent=""; prev.textContent=""; found=[];
+    if(mode==="bgg"){
+      const how=el("div","warn");
+      how.append(el("b",null,"Cómo sacar tu lista de BoardGameGeek:"));
+      const ol=el("ol"); ol.style.margin="6px 0 0"; ol.style.paddingLeft="20px";
+      ["Entra en boardgamegeek.com con tu usuario (mejor desde el ordenador o en «versión de escritorio» del navegador).","Ve a tu perfil y entra en Collection.","Abajo del todo pulsa «Export» y descarga el archivo CSV.","Súbelo aquí."].forEach(s=>ol.append(el("li",null,s)));
+      how.append(ol); body.append(how);
+      const own=el("label"); own.style.cssText="display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer"; const oc=el("input"); oc.type="checkbox"; oc.checked=true; oc.style.cssText="width:18px;height:18px;accent-color:var(--green)"; own.append(oc, document.createTextNode("Solo los que tengo (no wishlist ni jugados)")); body.append(own);
+      const lab=el("label","drop"); lab.append(el("b",null,"📄 Elegir el archivo CSV"), el("span",null,"También vale un CSV o una hoja exportada con una columna «nombre»."));
+      const fi=el("input"); fi.type="file"; fi.accept=".csv,text/csv,text/plain"; fi.className="hidden"; lab.append(fi); body.append(lab);
+      let lastText="";
+      const run=()=>{ const r=fromCSV(lastText, oc.checked); needEnrich=!r.bgg; preview(r.items, r.bgg? "CSV de BoardGameGeek" : "CSV"); };
+      fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; lastText=await f.text(); run(); };
+      oc.onchange=()=>{ if(lastText) run(); };
+    }
+    if(mode==="usuario"){
+      body.append(el("p","note","Escribe tu nombre de usuario de BoardGameGeek. Tu colección tiene que ser pública (lo es por defecto)."));
+      const inp=el("input","input"); inp.placeholder="Usuario de BGG"; inp.value=(MLAjustes.get().bggUser)||(window.SEED_COLECCION||{}).usuario||""; inp.autocapitalize="off"; body.append(inp);
+      const b=el("button","btn teal","Leer mi colección"); body.append(b);
+      const st=el("p","note"); body.append(st);
+      b.onclick=async()=>{ const u=inp.value.trim(); if(!u) return; b.disabled=true; MLAjustes.set({bggUser:u});
+        try{ const items=await MLBgg.collection(u, m=>st.textContent=m); needEnrich=false; st.textContent=""; preview(items,"tu colección de BGG"); }
+        catch(e){ st.textContent=(e&&e.message)||"No pude leer la colección."; }
+        b.disabled=false; };
+    }
+    if(mode==="lista"){
+      body.append(el("p","note","Un juego por línea. Vale copiar de una nota del móvil, de WhatsApp o de Excel."));
+      const ta=el("textarea","input"); ta.placeholder="Catán\nAzul\nDixit\nChao Pescao!"; body.append(ta);
+      const b=el("button","btn teal","Revisar lista"); body.append(b);
+      b.onclick=()=>{ const items=ta.value.split(/\n|;/).map(s=>s.replace(/^[\s•\-*\d.)]+/,"").trim()).filter(s=>s.length>1).map(n=>({nombre:n})); needEnrich=true; preview(items,"tu lista"); };
+    }
+    if(mode==="foto"){
+      body.append(el("p","note","Haz una o varias fotos a tu estantería con los lomos o las cajas bien visibles. La IA intentará reconocer cada juego y tú revisas la lista antes de añadirla."));
+      const lab=el("label","drop"); lab.append(el("b",null,"📷 Hacer o elegir fotos"), el("span",null,"Con buena luz y de frente funciona mucho mejor."));
+      const fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.multiple=true; fi.className="hidden"; lab.append(fi); body.append(lab);
+      if(!sample){ body.append(el("div","err","La IA no está disponible en esta vista.")); }
+      fi.onchange=async()=>{
+        const files=[...fi.files]; if(!files.length||!sample) return;
+        prev.textContent=""; const ld=el("div","loading"); ld.append(el("div","bar")); ld.firstChild.append(el("div")); ld.append(el("p",null,"Reconociendo cajas…")); prev.append(ld);
+        try{
+          const imgs=[]; for(const f of files.slice(0,10)) imgs.push(await shrink(f,2000,.85));
+          const r=await sample.json("Estas fotos muestran una estantería o colección de juegos de mesa. Identifica todos los juegos que puedas leer o reconocer con seguridad razonable (por el texto del lomo, la portada o el diseño de la caja). Usa el nombre comercial (el de España si existe). Indica tu confianza. No repitas juegos.\nResponde SOLO JSON: {\"juegos\":[{\"nombre\":\"\",\"confianza\":\"alta|media|baja\"}]}",{images:imgs, modelTier:"default"});
+          const items=((r&&r.juegos)||[]).filter(x=>x&&x.nombre).map(x=>({nombre:x.nombre, _conf:x.confianza}));
+          needEnrich=true; preview(items,"las fotos");
+        }catch(e){ prev.textContent=""; prev.append(el("div","err", e&&e.code==="not_granted" ? "Necesito permiso para usar la IA." : "No pude reconocer los juegos. Prueba con otra foto o pega la lista.")); }
+      };
+    }
+  }
+  function preview(items, from){
+    prev.textContent="";
+    const seen=new Set(); found=items.filter(x=>{ const k=norm(x.nombre); if(!k||seen.has(k)) return false; seen.add(k); return true; });
+    if(!found.length){ prev.append(el("div","err","No he encontrado juegos en "+from+".")); return; }
+    const already=found.filter(x=>findGame(x.nombre)).length;
+    prev.append(el("b",null,"He encontrado "+found.length+" juegos"+(already? " ("+already+" ya los tenías)":"")+". Desmarca los que no quieras:"));
+    const box=el("div","implist");
+    const checks=found.map(x=>{ const l=el("label"); const cb=el("input"); cb.type="checkbox"; cb.checked=!findGame(x.nombre) && x._conf!=="baja"; l.append(cb, el("span",null,x.nombre));
+      const extra=[]; if(findGame(x.nombre)) extra.push("ya la tienes"); if(x._conf) extra.push("confianza "+x._conf); if(x.minJ) extra.push(fmtPlayers(x)+" jug.");
+      if(extra.length) l.append(el("small",null,extra.join(", "))); box.append(l); return cb; });
+    prev.append(box);
+    let enr=null;
+    if(needEnrich && sample){ const l=el("label"); l.style.cssText="display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer"; enr=el("input"); enr.type="checkbox"; enr.checked=true; enr.style.cssText="width:18px;height:18px;accent-color:var(--green)"; l.append(enr, document.createTextNode("Completar jugadores y duración con IA (tarda un poco más)")); prev.append(l); }
+    const go=el("button","btn primary block","Añadir a mi colección"); prev.append(go);
+    const upd=()=>{ const n=checks.filter(c=>c.checked).length; go.textContent="Añadir "+n+(n===1?" juego":" juegos"); go.disabled=!n; };
+    checks.forEach(c=>c.onchange=upd); upd();
+    go.onclick=async()=>{
+      let sel=found.filter((_,i)=>checks[i].checked).map(x=>{ const y=Object.assign({},x); delete y._conf; return y; });
+      go.disabled=true;
+      if(enr && enr.checked){
+        go.textContent="Completando datos…";
+        try{ const e=await enrich(sel); sel=sel.map((x,i)=>Object.assign({},x,Object.fromEntries(Object.entries(e[i]||{}).filter(([k,v])=>v!=null)))); }catch(err){ toast("No pude completar los datos; los añado igual"); }
+      }
+      const r=addGames(sel); m.remove();
+      toast("Añadidos "+r.added+(r.dup? ", "+r.dup+" ya estaban":""));
+      show("#vCol"); renderCol();
+    };
+  }
+  paint();
+};
+
+/* ---- ¿A qué jugamos? ---- */
+function fitsFilter(j, p, t){
+  if(p){ if(j.minJ && p<j.minJ) return false; if(j.maxJ && p>j.maxJ && !(p===7 && j.maxJ>=7)) return false; }
+  if(t && j.tiempo && j.tiempo>t*1.15) return false;
+  return true;
+}
+$("#btnPick").onclick=async()=>{
+  const p=Number($("#pkPlayers").value)||0, t=Number($("#pkTime").value)||0, mood=$("#pkMood").value.trim();
+  const cand=col.juegos.filter(j=>fitsFilter(j,p,t));
+  const out=$("#pickOut"); out.textContent="";
+  $("#pkInfo").textContent = cand.length+" de "+col.juegos.length+" encajan";
+  if(!cand.length){ out.append(el("p","note","Ningún juego de tu colección encaja con eso. Prueba a cambiar el tiempo o los jugadores.")); return; }
+  const renderPicks=(picks)=>{
+    out.textContent="";
+    picks.forEach(pk=>{ const j=pk.j; const d=el("div","pick"); const av=el("div","av",j.nombre.charAt(0).toUpperCase()); av.style.background=colorFor(j.nombre);
+      const info=el("div"); info.style.flex="1"; info.append(el("b",null,j.nombre));
+      const meta=[]; if(fmtPlayers(j)) meta.push(fmtPlayers(j)+" jug."); if(j.tiempo) meta.push(j.tiempo+" min"); if(j.explicadoId) meta.push("ya explicado");
+      info.append(el("p",null,(pk.why? pk.why+" ":"")+(meta.length? "("+meta.join(", ")+")":"")));
+      const b=el("button","btn small", j.explicadoId? "Ver explicación" : "Explicar");
+      b.onclick=()=>{ if(j.explicadoId) openExplained(j.explicadoId,j.nombre); else explainFromCol(j.nombre); };
+      info.append(b); d.append(av,info); out.append(d); });
+  };
+  if(!sample || (cand.length<=3 && !mood)){
+    const sh=cand.slice().sort(()=>Math.random()-.5).slice(0,3); renderPicks(sh.map(j=>({j}))); return;
+  }
+  const btn=$("#btnPick"); btn.disabled=true; btn.textContent="Pensando…";
+  try{
+    const listTxt=cand.slice(0,200).map((j,i)=>i+". "+j.nombre+(fmtPlayers(j)?" ["+fmtPlayers(j)+" jug.]":"")+(j.tiempo?" ["+j.tiempo+" min]":"")+(j.fav?" [favorito]":"")+(j.partidas?" ["+j.partidas+" partidas]":"")).join("\n");
+    const r=await sample.json("Ayuda a un grupo a elegir a qué jugar esta noche. SOLO puedes elegir juegos de esta lista (es su colección):\n"+listTxt+
+      "\n\nSomos: "+(p||"sin especificar")+". Tiempo: "+(t? "unos "+t+" min":"sin límite")+". Nos apetece: "+(mood||"lo que sea")+
+      "\nElige los 3 mejores y explica en una frase corta y con gracia, en español de España, por qué encaja cada uno. Responde SOLO JSON: {\"picks\":[{\"i\":0,\"por_que\":\"\"}]}",{modelTier:"quick", cache:false});
+    const picks=((r&&r.picks)||[]).map(x=>({j:cand[Number(x.i)], why:x.por_que})).filter(x=>x.j).slice(0,3);
+    if(!picks.length) throw new Error("vacío");
+    renderPicks(picks);
+  }catch(e){
+    renderPicks(cand.slice().sort(()=>Math.random()-.5).slice(0,3).map(j=>({j})));
+    if(e&&e.code==="rate_limited") toast("La IA está saturada; te propongo 3 al azar");
+  }
+  btn.disabled=false; btn.textContent="Elegid por mí";
+};
+
+/* ---------- ajustes ---------- */
+function openSettings(first){
+  if(document.querySelector("#ajustesModal")) return;
+  const {m,c}=modal(); m.id="ajustesModal";
+  c.append(el("h2",null, first? "Bienvenido a Mesa Lista" : "Ajustes")); c.firstChild.style.fontSize="22px";
+  if(first) c.append(el("p",null,"Para leer cajas y manuales, la app usa la IA de Google (Gemini). Es gratis: solo necesitas una clave."));
+  const steps=el("ol"); steps.style.cssText="margin:0;padding-left:20px;font-size:14px";
+  const li1=el("li"); li1.append(document.createTextNode("Entra en ")); const a=el("a",null,"aistudio.google.com/apikey"); a.href="https://aistudio.google.com/apikey"; a.target="_blank"; a.style.cssText="color:var(--blue);font-weight:700"; li1.append(a, document.createTextNode(" con tu cuenta de Google."));
+  steps.append(li1, el("li",null,"Pulsa «Create API key» y cópiala."), el("li",null,"Pégala aquí abajo y pulsa «Guardar»."));
+  c.append(steps);
+  const lab=el("label","lbl","Clave de Gemini"); const k=el("input","input"); k.type="password"; k.autocomplete="off"; k.placeholder="AIza…"; k.value=MLAjustes.get().key||"";
+  const box=el("div"); box.append(lab,k); c.append(box);
+  const st=el("p","note"); const cur=MLAjustes.get(); if(cur.key) st.textContent="Modelo en uso: "+(cur.model||"automático"); c.append(st);
+  const row=el("div","row"); const close=el("button","btn small","Cerrar"); close.onclick=()=>m.remove();
+  const save=el("button","btn primary small","Guardar");
+  save.onclick=async()=>{ const v=k.value.trim(); if(!v){ st.textContent="Pega la clave primero."; return; }
+    save.disabled=true; st.textContent="Comprobando la clave…";
+    try{ const model=await MLGemini.testKey(v); st.textContent="Clave correcta. Modelo: "+model+"."; toast("Clave guardada"); setTimeout(()=>m.remove(),700); }
+    catch(e){ st.textContent=(e&&e.message)||"No he podido comprobar la clave."; }
+    save.disabled=false; };
+  row.append(close, el("span","spacer"), save); c.append(row);
+  // copia de seguridad
+  const bk=el("div","stack"); bk.style.borderTop="2px solid var(--line)"; bk.style.paddingTop="12px";
+  bk.append(el("b",null,"Copia de seguridad"), el("p","note","Guarda tus explicaciones, colección y reglamentos en un texto para pasarlos a otro móvil."));
+  const r2=el("div","row"); const ex=el("button","btn small","Exportar"); const im=el("button","btn small","Importar");
+  ex.onclick=async()=>{ const o={}; for(let i=0;i<localStorage.length;i++){ const kk=localStorage.key(i); if(kk!=="ml_ajustes") o[kk]=localStorage.getItem(kk); } const t=JSON.stringify(o); if(!(await MLShare("Copia de Mesa Lista",t))) copy(t); };
+  im.onclick=()=>{ const ta=el("textarea","input"); ta.placeholder="Pega aquí la copia"; const ok=el("button","btn small primary","Restaurar"); bk.append(ta,ok);
+    ok.onclick=()=>{ try{ const o=JSON.parse(ta.value); Object.entries(o).forEach(([kk,v])=>localStorage.setItem(kk,v)); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); }catch(e){ toast("Esa copia no es válida"); } }; };
+  r2.append(ex,im); bk.append(r2); c.append(bk);
+  c.append(el("p","note","Mesa Lista 1.0 · Datos de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));
+}
+$("#btnAjustes").onclick=()=>openSettings(false);
+
+loadLibrary(); colLoad();
+})();
+</script>
+</body>
+</html>
