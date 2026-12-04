@@ -1,0 +1,13 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "theme": "hum",
+  "shape": "app screen",
+  "nav": "top bar + two-way segmented switch",
+  "signature": "the box-photo sheet",
+  "prompt": "phone app for friends at a board game table",
+  "date": "2026-12-04"
+ }
+]

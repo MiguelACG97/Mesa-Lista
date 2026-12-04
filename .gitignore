@@ -2,3 +2,5 @@ node_modules/
 android/
 www/lib/
 *.apk
+.hallmark/before/
+.hallmark/*.png
