@@ -429,6 +429,17 @@ window.MLFondo = {
   async estado(){ if(!P.SegundoPlano) return null; try{ return await P.SegundoPlano.estado(); }catch(e){ return null; } },
   pedirBateria(){ return P.SegundoPlano ? P.SegundoPlano.pedirBateria().catch(()=>{}) : Promise.resolve(); }
 };
+/* pantalla siempre encendida mientras haga falta (partida guiada, hoja de puntos, temporizador) */
+window.MLDespierto = (()=>{
+  const motivos=new Set(); let wl=null;
+  async function aplicar(){
+    const on=motivos.size>0;
+    if(P.SegundoPlano){ P.SegundoPlano.pantalla({encendida:on}).catch(()=>{}); return; }
+    try{ if(on && !wl && navigator.wakeLock){ wl=await navigator.wakeLock.request("screen"); wl.addEventListener("release",()=>{ wl=null; }); } else if(!on && wl){ await wl.release(); wl=null; } }catch(e){}
+  }
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && motivos.size) aplicar(); });
+  return { pedir(m){ motivos.add(m); aplicar(); }, soltar(m){ if(motivos.delete(m)) aplicar(); }, activo:()=>[...motivos] };
+})();
 
 /* ---------------- recibir archivos compartidos (Compartir → Mesa Lista) ---------------- */
 window._mlShared = [];
@@ -450,7 +461,7 @@ if(P.CapacitorShareTarget){
 }
 
 /* ---------------- botón atrás de Android ---------------- */
-if(P.App && P.App.addListener){ P.App.addListener("backButton", ()=>{ const m=document.querySelector(".modal:not(.hidden)"); if(m){ if(m.id) m.classList.add("hidden"); else m.remove(); return; }
+if(P.App && P.App.addListener){ P.App.addListener("backButton", ()=>{ const ev=new Event("ml-back",{cancelable:true}); if(!window.dispatchEvent(ev)) return; const m=document.querySelector(".modal:not(.hidden)"); if(m){ if(m.id) m.classList.add("hidden"); else m.remove(); return; }
   const home=document.querySelector("#vHome"); if(home && home.classList.contains("hidden")){ document.querySelector("#goHome").click(); } else if(window.MLPrepActiva && window.MLPrepActiva() && P.App.minimizeApp) P.App.minimizeApp(); else if(P.App.exitApp) P.App.exitApp(); }); }
 
 /* ---------------- punto de entrada compatible ---------------- */

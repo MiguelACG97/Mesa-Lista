@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.WindowManager;
 import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
@@ -71,6 +72,16 @@ public class SegundoPlanoPlugin extends Plugin {
             .setAutoCancel(true)
             .setContentIntent(SegundoPlanoService.abrirApp(c))
             .build());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pantalla(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("encendida", true));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
         call.resolve();
     }
 

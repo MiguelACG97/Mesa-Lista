@@ -504,3 +504,39 @@ select#rate { width: auto; min-height: 44px; padding: 0 var(--space-sm); }
 /* aviso de versión nueva */
 .updbar { display: grid; gap: var(--space-xs); margin-bottom: var(--space-md); background: var(--grain), var(--yellow-soft); }
 .updbar .note { margin: 0; }
+
+/* primera partida guiada */
+.guiacard { display: flex; gap: var(--space-md); align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--grain), var(--yellow-soft); }
+.guiacard h3 { margin: 0; }
+.guiacard .note { margin: var(--space-3xs) 0 0; }
+body.noscroll { overflow: hidden; }
+.guia { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--grain), var(--color-paper); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; padding-top: env(safe-area-inset-top); }
+.gtop { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); }
+.gtop small { display: block; color: var(--color-muted); font-size: var(--text-xs); }
+.gtop b { font-size: var(--text-lg); }
+.gprog { margin: 0 var(--space-md); }
+.gbody { overflow-y: auto; padding: var(--space-md); display: grid; gap: var(--space-md); align-content: start; width: min(100%, var(--app-max)); margin-inline: auto; }
+.gstep h2 { font-size: var(--text-2xl); line-height: 1.15; margin: 0; overflow-wrap: break-word; min-width: 0; }
+.gstep .note { margin: 0; }
+.gtext { font-size: var(--text-lg); line-height: 1.5; margin: 0; }
+.chip.big { min-width: 56px; min-height: 56px; font-size: var(--text-lg); justify-content: center; }
+.gnav { display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--space-sm); padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom)); width: min(100%, var(--app-max)); margin-inline: auto; }
+.gnav .btn { min-height: 56px; font-size: var(--text-md); }
+.rondabar { display: flex; align-items: center; justify-content: center; gap: var(--space-md); }
+.rondanum { font-size: var(--text-xl); min-width: 7ch; text-align: center; }
+.gaviso { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border-left: 4px solid var(--color-accent-2); display: grid; gap: var(--space-2xs); }
+.gaviso ul, .gaviso p { margin: 0; }
+.gmom { border-top: 1px solid var(--color-rule); padding: var(--space-xs) 0; }
+.gmom summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.gmom summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.gmom p { margin: var(--space-2xs) 0 0; }
+.gresp .msg { max-width: 100%; }
+
+/* hoja de puntos a medida */
+.sheet tbody th.cat { text-align: left; max-width: 140px; }
+.sheet tbody th.cat span { display: block; color: var(--color-ink); }
+.sheet tbody th.cat small { display: block; font-weight: 400; font-size: var(--text-xs); color: var(--color-muted); line-height: 1.25; }
+.stepper { display: flex; gap: var(--space-2xs); margin-left: auto; }
+.stepper .btn { min-width: 48px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.cell.bump { outline: 2px solid var(--color-accent-2); outline-offset: -2px; }
+.bar.prep.gprog { margin: 0 var(--space-md); }
