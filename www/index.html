@@ -24,7 +24,8 @@
   </header>
   <nav class="mainnav" id="mainNav">
     <button data-go="home" aria-current="true">Explicar</button>
-    <button data-go="col" aria-current="false">Mi colección <span id="colCount"></span></button>
+    <button data-go="col" aria-current="false">Colección <span id="colCount"></span></button>
+    <button data-go="score" aria-current="false">Partidas</button>
   </nav>
 
   <!-- COLECCIÓN -->
@@ -82,12 +83,10 @@
         <h2>¿Qué juego explicamos?</h2>
         <p>Haz una foto a la caja y te preparo la explicación para la mesa.</p>
       </div>
-      <div class="seg seg5" role="group" id="srcSeg" aria-label="De dónde saco las reglas" style="margin-top:var(--space-md)">
-        <button data-src="caja" aria-pressed="true">Caja</button>
-        <button data-src="fotos" aria-pressed="false">Fotos del manual</button>
-        <button data-src="pdf" aria-pressed="false">PDF</button>
-        <button data-src="texto" aria-pressed="false">Texto</button>
-        <button data-src="nombre" aria-pressed="false">Solo el nombre</button>
+      <div class="seg" role="group" id="srcSeg" aria-label="De dónde saco las reglas" style="margin-top:var(--space-md)">
+        <button data-src="caja" aria-pressed="true">Foto de la caja</button>
+        <button data-src="nombre" aria-pressed="false">Por el nombre</button>
+        <button data-src="manual" aria-pressed="false">Con el manual</button>
       </div>
       <div id="srcCaja" class="shot">
         <label class="drop" for="inCaja">
@@ -100,36 +99,33 @@
         <div class="shotbtns"><label class="btn primary" for="inCajaCam"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Hacer foto</label><label class="btn" for="inCaja"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3 3 2-2 4 4"/></svg>Galería</label></div>
         <div class="thumbs" id="thumbsCaja"></div>
       </div>
-      <div id="srcFotos" class="shot hidden">
-        <label class="drop" for="inFotos">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.5 8 1.5 2.5-2 5-2.5 8-1.5v13c-3-1-5.5-.5-8 1.5-2.5-2-5-2.5-8-1.5z"/><path d="M12 7v13"/></svg>
-          <b>Fotos de las páginas del manual</b>
-          <span>Varias páginas, en orden, con buena luz y la página entera.</span>
-        </label>
-        <input id="inFotos" type="file" accept="image/*" multiple class="hidden">
-        <input id="inFotosCam" type="file" accept="image/*" capture="environment" class="hidden">
-        <div class="shotbtns"><label class="btn primary" for="inFotosCam"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Hacer foto</label><label class="btn" for="inFotos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3 3 2-2 4 4"/></svg>Galería</label></div>
-        <div class="thumbs" id="thumbs"></div>
-      </div>
-      <div id="srcPdf" class="shot hidden">
-        <label class="drop" for="inPdf">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
-          <b>Elige el PDF del reglamento</b>
-          <span>Casi todos los juegos lo tienen en la web de la editorial o en BGG.</span>
-        </label>
-        <input id="inPdf" type="file" accept="application/pdf,.pdf" class="hidden">
-        <div id="pdfInfo"></div>
-      </div>
-      <div id="srcTexto" class="shot hidden">
-        <textarea id="inTexto" class="input" placeholder="Pega aquí el texto de las reglas…"></textarea>
+      <div id="srcManual" class="shot hidden">
+        <div id="srcFotos">
+          <label class="drop" for="inFotos">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.5 8 1.5 2.5-2 5-2.5 8-1.5v13c-3-1-5.5-.5-8 1.5-2.5-2-5-2.5-8-1.5z"/><path d="M12 7v13"/></svg>
+            <b>Fotos de las páginas, un PDF o el texto</b>
+            <span>Lo que tengas a mano: lo leo entero.</span>
+          </label>
+          <input id="inFotos" type="file" accept="image/*" multiple class="hidden">
+          <input id="inFotosCam" type="file" accept="image/*" capture="environment" class="hidden">
+          <input id="inPdf" type="file" accept="application/pdf,.pdf" class="hidden">
+          <div class="shotbtns three"><label class="btn primary" for="inFotosCam"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</label><label class="btn" for="inFotos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3 3 2-2 4 4"/></svg>Galería</label><label class="btn" for="inPdf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>PDF</label></div>
+          <div class="thumbs" id="thumbs"></div>
+          <div id="pdfInfo"></div>
+        </div>
+        <details class="opts" id="srcTexto" style="margin-top:var(--space-sm)">
+          <summary><span>Pegar el texto de las reglas</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div><textarea id="inTexto" class="input" placeholder="Pega aquí el texto de las reglas…"></textarea></div>
+        </details>
       </div>
       <div id="srcNombre" class="shot hidden">
-        <div class="warn">Usaré lo que sé del juego. Va bien con juegos conocidos; con uno raro, mejor la caja o el manual.</div>
+        <p class="note">Escribe el nombre abajo o elige uno de tu colección. Si el juego no es tuyo, busco su reglamento en internet.</p>
       </div>
       <div style="margin-top:var(--space-md)">
         <label class="lbl" for="gName">Nombre del juego (opcional)</label>
         <input id="gName" class="input" placeholder="Lo reconozco por la foto" autocomplete="off" list="colList">
         <datalist id="colList"></datalist>
+        <div class="namesugs" id="nameSugs"></div>
       </div>
       <details class="opts" id="optsBox" style="margin-top:var(--space-md)">
         <summary><span>Cómo la quieres<small id="optsSum">Rápida, para cualquier número de jugadores</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -170,6 +166,12 @@
     </section>
   </main>
 
+  <!-- PARTIDAS -->
+  <main id="vScore" class="hidden">
+    <div id="scoreHome"></div>
+    <div id="scoreTable" class="hidden"></div>
+  </main>
+
   <!-- CARGANDO -->
   <main id="vLoad" class="hidden">
     <div class="card loading">
@@ -191,6 +193,7 @@
         <button class="btn small" id="btnCopyAll">Copiar explicación</button>
         <button class="btn small" id="btnRedo">Otro estilo</button>
         <button class="btn small hidden" id="btnAddCol">Añadir a mi colección</button>
+        <button class="btn small" id="btnScoreHere">Apuntar puntos</button>
       </div>
     </section>
     <nav class="tabs" role="tablist">
@@ -247,8 +250,9 @@ function arr(x){ return Array.isArray(x) ? x.filter(v=>v!=null && v!=="") : (x? 
 function str(x){ return x==null ? "" : (typeof x==="string" ? x : (typeof x==="object" ? (x.texto||x.nombre||x.paso||JSON.stringify(x)) : String(x))); }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
 function show(view){
-  ["#vHome","#vLoad","#vRes","#vCol"].forEach(v=>$(v).classList.toggle("hidden", v!==view));
-  document.querySelectorAll("#mainNav button").forEach(b=>b.setAttribute("aria-current", (b.dataset.go==="col") === (view==="#vCol")));
+  ["#vHome","#vLoad","#vRes","#vCol","#vScore"].forEach(v=>$(v).classList.toggle("hidden", v!==view));
+  const cur = view==="#vCol" ? "col" : view==="#vScore" ? "score" : "home";
+  document.querySelectorAll("#mainNav button").forEach(b=>b.setAttribute("aria-current", b.dataset.go===cur));
   window.scrollTo(0,0);
 }
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||"null"); }catch(e){ return null; } }
@@ -278,12 +282,40 @@ $("#srcSeg").addEventListener("click", e=>{
   state.src=b.dataset.src;
   $("#srcSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b));
   $("#srcCaja").classList.toggle("hidden", state.src!=="caja");
-  $("#srcFotos").classList.toggle("hidden", state.src!=="fotos");
-  $("#gName").placeholder = state.src==="caja" ? "Opcional: lo reconozco por la foto" : "Ej.: Catán, Azul, Chao Pescao…";
-  $("#srcPdf").classList.toggle("hidden", state.src!=="pdf");
-  $("#srcTexto").classList.toggle("hidden", state.src!=="texto");
+  $("#srcManual").classList.toggle("hidden", state.src!=="manual");
   $("#srcNombre").classList.toggle("hidden", state.src!=="nombre");
+  $("#gName").placeholder = state.src==="caja" ? "Lo reconozco por la foto" : "Escribe o elige un juego";
+  $("label[for=gName]").textContent = state.src==="nombre" ? "Nombre del juego" : "Nombre del juego (opcional)";
+  if(state.src==="nombre"){ $("#gName").focus(); renderNameSugs(); }
 });
+/* sugerencias de la colección mientras escribes */
+function renderNameSugs(){
+  const box=$("#nameSugs"); box.textContent=""; const q=norm($("#gName").value);
+  if(state.src!=="nombre" && !q) return;
+  let list=col.juegos.filter(j=>!j.expansion);
+  if(q) list=list.filter(j=>[j.nombre].concat(arr(j.alias)).some(n=>norm(n).includes(q)));
+  else list=list.slice().sort((a,b)=>(b.explicadoId?1:0)-(a.explicadoId?1:0));
+  if(q && list.length===1 && norm(list[0].nombre)===q) return;
+  list.slice(0,6).forEach(j=>{ const b=el("button","namesug"); b.type="button"; b.append(smallAv(j.nombre,j), el("span",null,j.nombre)); if(j.explicadoId) b.append(el("small",null,"lista al momento"));
+    b.onclick=()=>{ $("#gName").value=j.nombre; box.textContent=""; setPlayerRange(j); }; box.append(b); });
+}
+/* jugadores acotados al juego */
+function gameRange(nameOrGame){
+  const j = typeof nameOrGame==="object" ? nameOrGame : findGame(nameOrGame||"");
+  let mn=j&&j.minJ, mx=j&&j.maxJ;
+  if((!mn||!mx) && typeof nameOrGame==="string" && state.game && norm(str(state.game.titulo))===norm(nameOrGame)){ const m=String(state.game.jugadores||"").match(/\d+/g); if(m){ mn=+m[0]; mx=+m[m.length-1]; } }
+  return {min:mn||1, max:Math.min(mx||8, 12), known:!!(mn&&mx)};
+}
+function setPlayerRange(j){
+  const r=gameRange(j); const sel=$("#players"); const cur=sel.value;
+  sel.textContent=""; const o0=el("option",null,"Sin especificar"); o0.value=""; sel.append(o0);
+  for(let i=Math.max(1,r.min); i<=r.max; i++){ const o=el("option",null,String(i)); o.value=String(i); sel.append(o); }
+  if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
+  $("label[for=players]").textContent = r.known ? "Cuántos vais a jugar ("+(r.min===r.max? r.min : r.min+" a "+r.max)+")" : "Cuántos vais a jugar";
+  updOpts && updOpts();
+}
+$("#gName").addEventListener("input", ()=>{ renderNameSugs(); const j=findGame($("#gName").value); setPlayerRange(j||null); });
+
 function updOpts(){ const st=(STYLES[state.style]||{}).label||""; const p=$("#players").value; $("#optsSum").textContent=st+", "+(p? p+" jugadores" : "para cualquier número de jugadores"); }
 $("#players").addEventListener("change", updOpts);
 $("#styleChips").addEventListener("click", e=>{ setTimeout(updOpts,0); });
@@ -386,7 +418,7 @@ const SCHEMA = `{
  "dificultad": 1-5 (número),
  "gancho": "1-2 frases para enganchar a la mesa: de qué va y por qué mola",
  "objetivo": "cómo se gana, en 1-3 frases",
- "componentes": [{"nombre":"", "para_que":"para qué sirve en una frase"}],
+ "componentes": [{"nombre":"", "cantidad":"p. ej. 60 cartas", "para_que":"para qué sirve, en pocas palabras"}],
  "preparacion": ["paso de preparación", "..."],
  "turno": [{"paso":"título corto", "detalle":"explicación"}],
  "acciones": [{"nombre":"", "detalle":""}],
@@ -399,7 +431,13 @@ const SCHEMA = `{
  "dudas_manual": ["cosas ambiguas o que el manual no deja claras (vacío si no hay)"],
  "guion": ["párrafo 1 del guion para leer en voz alta", "párrafo 2", "..."],
  "chuleta": {"turno":["resumen ultracorto de cada fase"], "puntos":["cómo se puntúa en corto"], "recuerda":["lo que más se olvida"]},
- "referencia": "resumen detallado y fiel de TODAS las reglas (hasta ~1500 palabras), para poder resolver dudas después"
+ "referencia": "resumen detallado y fiel de TODAS las reglas (hasta ~1500 palabras), para poder resolver dudas después",
+ "mesa": MESA
+}`;
+const MESA_SCHEMA = `{
+  "centro": [{"tipo":"tablero|mazo|descarte|fila|losetas|fichas|dados|bolsa|reloj|otro", "nombre":"nombre corto", "detalle":"cuántos y cómo se colocan (boca arriba o abajo)", "visibles": número de cartas o losetas boca arriba en una fila (0 si no aplica), "por_jugadores": {"2":"cambio para 2 jugadores", "3":"..."}}],
+  "jugador": [{"tipo":"mano|tablero|fichas|cartas_mesa|mazo|pantalla|otro", "nombre":"nombre corto", "detalle":"qué recibe cada jugador", "cantidad": número (p. ej. cartas en mano), "oculto": true si los demás no lo ven, "por_jugadores": {"2": número o texto, "...": "..."}}],
+  "notas": ["diferencias de la preparación según el número de jugadores"]
 }`;
 
 /* reglamentos oficiales encontrados en internet y guardados en reglas/<id> */
@@ -438,6 +476,11 @@ async function findRules(name){
          all.find(r=>names(r).some(m=>m.length>3 && (n.startsWith(m+" ")||m.startsWith(n+" ")))) || null;
 }
 async function generate(){
+  const srcOrig=state.src;
+  if(srcOrig==="manual"){ state.src = state.pdf? "pdf" : state.photos.length? "fotos" : $("#inTexto").value.trim()? "texto" : "manual"; }
+  try{ return await generateInner(); } finally { state.src=srcOrig; }
+}
+async function generateInner(){
   const err=$("#homeErr"); err.classList.add("hidden");
   const name=$("#gName").value.trim();
   if(!MLAjustes.get().key){ openSettings(true); return; }
@@ -448,6 +491,7 @@ async function generate(){
   if(state.src==="pdf"){ if(!state.pdf) return fail("Elige el PDF del reglamento."); }
   if(state.src==="texto"){ text=$("#inTexto").value.trim(); if(text.length<80) return fail("Pega un poco más de texto de las reglas."); srcLabel="texto pegado"; }
   if(state.src==="nombre"){ if(!name) return fail("Escribe el nombre del juego."); srcLabel="conocimiento de la IA"; }
+  if(state.src==="manual") return fail("Añade fotos del manual, un PDF o pega el texto.");
   function fail(m){ err.textContent=m; err.classList.remove("hidden"); }
 
   show("#vLoad"); startLoadingMsgs();
@@ -544,8 +588,10 @@ Instrucciones:
 - Orden recomendado para explicar: de qué va → cómo se gana → componentes → preparación → turno → fin y puntuación.
 - "guion": texto para que una persona lo lea en voz alta a la mesa, en segunda persona del plural ("vais a…"), en párrafos cortos (3-8 párrafos según el estilo), sin listas ni emojis.
 - Ajusta la longitud al estilo pedido. En "rápida", listas cortas.
+- "mesa": cómo queda la mesa al terminar la preparación, según el reglamento. Pon en "centro" lo compartido (tablero, mazo de robo, descarte, filas de cartas boca arriba, reservas de fichas, dados…) y en "jugador" lo que tiene delante cada jugador. Usa las cantidades exactas del reglamento y, si cambian con el número de jugadores, ponlas en "por_jugadores". Como mucho 7 elementos en el centro y 5 por jugador.
+- En "componentes", sé escueto: nombre, cantidad y para qué sirve en pocas palabras.
 - Responde SOLO con un objeto JSON válido con esta forma:
-${SCHEMA}`;
+${SCHEMA.replace("MESA", MESA_SCHEMA)}`;
   const opts={modelTier:"default"};
   if(images.length) opts.images=images;
   let g;
@@ -725,33 +771,133 @@ function renderExp(){
   const g=state.game, box=$("#tExp"); box.textContent="";
   const fuente=((g._meta||{}).fuente||"");
   if(/conocimiento de la IA/.test(fuente)) box.append(manualUpgradeCard(g));
-  else if(/reglamento oficial/.test(fuente)){ const n=el("div","card"); n.style.background="var(--green-soft)"; n.append(el("b",null,"Explicada con el reglamento oficial."));
-    const fs=arr(g._fuentesReglas); if(fs.length){ n.append(el("p","note","Fuentes consultadas:")); n.lastChild.style.margin="6px 0 0"; const ul=el("ul","srclist"); fs.forEach(f=>{ const li=el("li"); if(/^https:\/\//.test(f.url||"")){ const a=el("a",null,f.titulo||f.url); a.href=f.url; a.target="_blank"; li.append(a); } else li.textContent=f.titulo||""; ul.append(li); }); n.append(ul); }
-    if(!/PDF/.test(fuente)){ const bb=el("button","btn small","Prefiero el manual de BGG"); bb.style.marginTop="10px"; bb.onclick=()=>openBggManual(str(g.titulo)); n.append(bb); }
-    box.append(n); }
-  if(g.objetivo){ const s=section("green","Cómo se gana"); s.append(el("p",null,str(g.objetivo))); box.append(s); }
+  const toc=el("nav","toc"); toc.setAttribute("aria-label","Índice"); const tocList=el("ol"); toc.append(el("h3",null,"Índice"), tocList); box.append(toc);
+  let n=0;
+  function add(color, title, build, opts){
+    const s=section(color, title); s.id="sec-"+(++n); s.tabIndex=-1; if(opts&&opts.hl) s.classList.add("hl"); build(s); box.append(s);
+    const li=el("li"); const a=el("a",null,title); a.href="#"+s.id; a.onclick=ev=>{ ev.preventDefault(); s.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches? "auto":"smooth", block:"start"}); s.focus({preventScroll:true}); }; li.append(a); tocList.append(li);
+  }
   const comp=arr(g.componentes);
-  if(comp.length){ const s=section("yellow","Qué hay en la caja"); const c=el("div","comp");
-    comp.forEach(x=>{ const d=el("div"); d.append(el("b",null, typeof x==="object"? (x.nombre||""):str(x))); if(typeof x==="object" && x.para_que) d.append(el("span",null,x.para_que)); c.append(d); }); s.append(c); box.append(s); }
+  if(comp.length) add("yellow","Qué hay en la caja", s=>{ const c=el("ul","boxlist");
+    comp.forEach(x=>{ const li=el("li"); if(typeof x==="object"){ li.append(el("b",null,[x.cantidad,x.nombre].filter(Boolean).join(" ").trim()||x.nombre||"")); if(x.para_que) li.append(el("span",null,x.para_que)); } else li.textContent=str(x); c.append(li); }); s.append(c); });
+  if(g.objetivo) add("green","Cómo se gana", s=>s.append(el("p",null,str(g.objetivo))));
   const prep=arr(g.preparacion);
-  if(prep.length){ const s=section("yellow","Preparación"); const u=el("ul","check");
+  if(prep.length) add("yellow","Preparación", s=>{ const u=el("ul","check");
     prep.forEach(p=>{ const li=el("li"); const lb=el("label"); const cb=el("input"); cb.type="checkbox"; lb.append(cb, el("span",null,str(p))); li.append(lb); u.append(li); });
-    s.append(u, Object.assign(el("p","note","Marca cada paso mientras montáis la partida."),{style:"margin-top:8px"})); box.append(s); }
+    s.append(u, Object.assign(el("p","note","Marca cada paso mientras montáis la partida."),{style:"margin-top:8px"})); });
+  add("blue","Así queda la mesa", s=>renderMesaSection(s, g));
   const turno=arr(g.turno);
-  if(turno.length){ const s=section("blue","Cómo es un turno"); const o=el("ol","steps");
-    turno.forEach(t=>{ const li=el("li"); if(typeof t==="object"){ li.append(el("b",null,t.paso||"")); if(t.detalle) li.append(el("span",null,t.detalle)); } else li.textContent=str(t); o.append(li); });
-    s.append(o); box.append(s); }
+  if(turno.length) add("blue","Cómo es un turno", s=>{ const o=el("ol","steps");
+    turno.forEach(t=>{ const li=el("li"); if(typeof t==="object"){ li.append(el("b",null,t.paso||"")); if(t.detalle) li.append(el("span",null,t.detalle)); } else li.textContent=str(t); o.append(li); }); s.append(o); });
   const acc=arr(g.acciones);
-  if(acc.length){ const s=section("blue","Acciones posibles"); const c=el("div","comp");
-    acc.forEach(x=>{ const d=el("div"); d.append(el("b",null,typeof x==="object"?(x.nombre||""):str(x))); if(typeof x==="object"&&x.detalle) d.append(el("span",null,x.detalle)); c.append(d); }); s.append(c); box.append(s); }
-  if(g.fin_partida || arr(g.puntuacion).length){ const s=section("green","Fin de la partida y puntos");
+  if(acc.length) add("blue","Acciones posibles", s=>{ const c=el("div","comp");
+    acc.forEach(x=>{ const d=el("div"); d.append(el("b",null,typeof x==="object"?(x.nombre||""):str(x))); if(typeof x==="object"&&x.detalle) d.append(el("span",null,x.detalle)); c.append(d); }); s.append(c); });
+  if(g.fin_partida || arr(g.puntuacion).length) add("green","Fin de la partida y puntos", s=>{
     if(g.fin_partida) s.append(el("p",null,str(g.fin_partida)));
-    if(arr(g.puntuacion).length){ const l=list(arr(g.puntuacion)); l.style.marginTop="8px"; s.append(l); } box.append(s); }
-  if(arr(g.reglas_olvidadas).length){ const s=section("red","Reglas que todo el mundo olvida"); s.classList.add("hl"); s.append(list(arr(g.reglas_olvidadas))); box.append(s); }
-  if(arr(g.consejos).length){ const s=section("yellow","Consejos para la primera partida"); s.append(list(arr(g.consejos))); box.append(s); }
-  if(arr(g.variantes).length){ const s=section("blue","Según cuántos seáis / variantes"); s.append(list(arr(g.variantes))); box.append(s); }
-  if(arr(g.dudas_manual).length){ const s=section("red","Lo que el manual no deja claro"); s.append(list(arr(g.dudas_manual))); box.append(s); }
-  if(g._meta){ box.append(el("p","note","Fuente: "+(g._meta.fuente||"—")+". La IA puede equivocarse; ante la duda, manda el manual.")); }
+    if(arr(g.puntuacion).length){ const l=list(arr(g.puntuacion)); l.style.marginTop="8px"; s.append(l); }
+    const sc=el("button","btn small","Apuntar puntos de esta partida"); sc.style.marginTop="12px"; sc.onclick=()=>newMatchDialog({juego:str(g.titulo)}); s.append(sc); });
+  if(arr(g.reglas_olvidadas).length) add("red","Reglas que todo el mundo olvida", s=>s.append(list(arr(g.reglas_olvidadas))), {hl:true});
+  if(arr(g.consejos).length) add("yellow","Consejos para la primera partida", s=>s.append(list(arr(g.consejos))));
+  if(arr(g.variantes).length) add("blue","Según cuántos seáis y variantes", s=>s.append(list(arr(g.variantes))));
+  if(arr(g.dudas_manual).length) add("red","Lo que el manual no deja claro", s=>s.append(list(arr(g.dudas_manual))));
+  add("green","Fuentes", s=>{
+    if(/reglamento oficial/.test(fuente)) s.append(el("p",null,"Explicada con el reglamento oficial"+(/PDF/.test(fuente)? " en PDF.":".")));
+    else if(/conocimiento de la IA/.test(fuente)) s.append(el("p",null,"Explicada con lo que la IA sabe del juego, sin reglamento."));
+    else s.append(el("p",null,"Explicada con "+(fuente||"el material que subiste")+"."));
+    const fs=arr(g._fuentesReglas);
+    if(fs.length){ const ul=el("ul","srclist"); fs.forEach(f=>{ const li=el("li"); if(/^https:\/\//.test(f.url||"")){ const a=el("a",null,f.titulo||f.url); a.href=f.url; a.target="_blank"; li.append(a); } else li.textContent=f.titulo||""; ul.append(li); }); s.append(ul); }
+    if(!/PDF/.test(fuente)){ const bb=el("button","btn small","Usar el manual de BGG"); bb.style.marginTop="12px"; bb.onclick=()=>openBggManual(str(g.titulo)); s.append(bb); }
+    s.append(Object.assign(el("p","note","La IA puede equivocarse: ante la duda, manda el manual."),{style:"margin-top:12px"}));
+  });
+}
+
+/* ---------- la mesa dibujada ---------- */
+const SEAT_COLORS=["var(--color-accent-3)","var(--color-accent-2)","var(--color-accent)","var(--color-mint)","var(--color-kraft)","var(--color-sugar)","var(--color-sand)","var(--color-hill-2)"];
+let mesaPlayers=null;
+function mesaRange(g){ const r=gameRange(str(g.titulo)); if(!r.known){ const m=String(g.jugadores||"").match(/\d+/g); if(m) return {min:+m[0], max:Math.min(+m[m.length-1],8)}; } return {min:r.min, max:Math.min(r.max,8)}; }
+function numIn(v){ if(typeof v==="number") return v; const m=String(v==null?"":v).match(/-?\d+/); return m? Number(m[0]) : 0; }
+function perPlayers(item, n, key){ const pj=item&&item.por_jugadores; if(pj && pj[String(n)]!=null) return pj[String(n)]; return item? item[key] : null; }
+function renderMesaSection(s, g){
+  const wrap=el("div","mesa"); s.append(wrap);
+  if(!g.mesa){ wrap.append(el("p","note","Dibujando la mesa según el reglamento…")); ensureMesa(g).then(ok=>{ if(state.game===g){ wrap.remove(); renderMesaSection(s,g); } }).catch(()=>{ wrap.textContent=""; wrap.append(el("p","note","No he podido dibujar la mesa ahora.")); const b=el("button","btn small","Intentarlo otra vez"); b.onclick=()=>{ wrap.remove(); renderMesaSection(s,g); }; wrap.append(b); }); return; }
+  const r=mesaRange(g); const pref=Number($("#players").value)||mesaPlayers||Math.min(4,r.max);
+  let np=Math.max(r.min, Math.min(r.max, pref));
+  const chips=el("div","chips"); chips.setAttribute("role","group"); chips.setAttribute("aria-label","Número de jugadores");
+  for(let i=Math.max(1,r.min); i<=r.max; i++){ const b=el("button","chip",i===1? "1 jugador" : i+" jugadores"); b.setAttribute("aria-pressed", i===np); b.onclick=()=>{ mesaPlayers=i; wrap.remove(); renderMesaSection(s,g); }; chips.append(b); }
+  wrap.append(chips);
+  const fig=el("figure","mesafig"); fig.innerHTML=mesaSVG(g.mesa, np); wrap.append(fig);
+  const leg=el("ol","mesaleg");
+  arr(g.mesa.centro).slice(0,7).forEach((it,i)=>{ const li=el("li"); li.dataset.n=String(i+1); const v=perPlayers(it,np,"detalle"); li.append(el("b",null,it.nombre||it.tipo||""), el("span",null, (typeof v==="string"? v : it.detalle)||"")); leg.append(li); });
+  wrap.append(el("h4",null,"En el centro"), leg);
+  const pl=el("ul","mesaleg plain");
+  arr(g.mesa.jugador).slice(0,5).forEach(it=>{ const li=el("li"); const q=perPlayers(it,np,"cantidad"); li.append(el("b",null,(typeof q==="number"&&q? q+" ":"")+(it.nombre||it.tipo||"")+(it.oculto? " (oculto)":"")), el("span",null,(typeof q==="string"? q : it.detalle)||"")); pl.append(li); });
+  if(pl.childNodes.length) wrap.append(el("h4",null,"Delante de cada jugador"), pl);
+  const notas=arr(g.mesa.notas); if(notas.length){ wrap.append(el("h4",null,"Según cuántos seáis"), list(notas)); }
+}
+function esc(t){ return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function mesaSVG(m, np){
+  const W=380, H=400, cx=190, cy=200, rx=168, ry=180;
+  let out=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mesa para ${np} jugadores"><ellipse class="m-table" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse class="m-felt" cx="${cx}" cy="${cy}" rx="${rx-10}" ry="${ry-10}"/>`;
+  const items=arr(m.centro).slice(0,7);
+  const cols=4, rows=2, cw=46, ch=50, gw=cols*cw, gh=rows*ch, x0=cx-gw/2, y0=cy-gh/2;
+  const free=[]; for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) free.push([c,r]);
+  const take=(c,r)=>{ const k=free.findIndex(([a,b])=>a===c&&b===r); if(k>=0) free.splice(k,1); };
+  const place=[];
+  const bi=items.findIndex(i=>i.tipo==="tablero");
+  if(bi>=0){ place[bi]=[x0, y0, cw*2, ch*2]; take(0,0); take(1,0); take(0,1); take(1,1); }
+  items.forEach((it,i)=>{ if(place[i]) return; const f=free.shift(); if(!f) return; place[i]=[x0+f[0]*cw, y0+f[1]*ch, cw, ch]; });
+  items.forEach((it,i)=>{ if(place[i]) out+=centerPiece(it, place[i], i+1, np); });
+  // asientos
+  const per=arr(m.jugador).slice(0,5);
+  for(let k=0;k<np;k++){
+    const ang=Math.PI/2 + k*2*Math.PI/np; const sx=cx+Math.cos(ang)*(rx+2), sy=cy+Math.sin(ang)*(ry+2);
+    const zx=cx+Math.cos(ang)*(rx-42), zy=cy+Math.sin(ang)*(ry-42); const rot=ang*180/Math.PI-90;
+    out+=`<g transform="translate(${zx.toFixed(1)} ${zy.toFixed(1)}) rotate(${rot.toFixed(1)})">${playerZone(per, np, SEAT_COLORS[k%SEAT_COLORS.length])}</g>`;
+    out+=`<circle class="m-seat" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="15" style="fill:${SEAT_COLORS[k%SEAT_COLORS.length]}"/><text class="m-seatn" x="${sx.toFixed(1)}" y="${(sy+5).toFixed(1)}">J${k+1}</text>`;
+  }
+  return out+"</svg>";
+}
+function cardRect(x,y,w,h,cls){ return `<rect class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${h}" rx="3"/>`; }
+function centerPiece(it, p, n, np){
+  const [x,y,w,h]=p; const mx=x+w/2, my=y+h/2; let s="";
+  const t=it.tipo||"otro";
+  if(t==="tablero"){ s+=`<rect class="m-board" x="${x+4}" y="${y+4}" width="${w-8}" height="${h-8}" rx="8"/><path class="m-boardgrid" d="M${x+4} ${my} H${x+w-4} M${mx} ${y+4} V${y+h-4}"/>`; }
+  else if(t==="mazo"){ for(let i=3;i>=0;i--) s+=cardRect(mx-11+i*1.5, my-16-i*1.5, 22, 32, "m-back"); }
+  else if(t==="descarte"){ s+=cardRect(mx-13, my-15, 22, 32, "m-face")+cardRect(mx-9, my-17, 22, 32, "m-face tilt"); }
+  else if(t==="fila"){ const v=Math.max(1,Math.min(6, numIn(perPlayers(it,np,"visibles"))||numIn(it.visibles)||4)); const cwid=Math.min(14,(w-6)/v-2); for(let i=0;i<v;i++) s+=cardRect(x+3+i*(cwid+2), my-10, cwid, 20, "m-face"); }
+  else if(t==="losetas"){ for(let i=0;i<4;i++) s+=`<rect class="m-tile" x="${(mx-16+(i%2)*17).toFixed(1)}" y="${(my-16+Math.floor(i/2)*17).toFixed(1)}" width="15" height="15" rx="3"/>`; }
+  else if(t==="fichas"){ [[-9,4],[0,-4],[9,4],[0,8]].forEach(([dx,dy])=>s+=`<circle class="m-token" cx="${mx+dx}" cy="${my+dy}" r="6"/>`); }
+  else if(t==="dados"){ s+=`<rect class="m-die" x="${mx-15}" y="${my-8}" width="14" height="14" rx="3"/><rect class="m-die" x="${mx+1}" y="${my-4}" width="14" height="14" rx="3"/>`; }
+  else if(t==="bolsa"){ s+=`<path class="m-bag" d="M${mx-12} ${my-4} q12 -14 24 0 l3 14 q-15 6 -30 0z"/>`; }
+  else if(t==="reloj"){ s+=`<circle class="m-board" cx="${mx}" cy="${my}" r="12"/><path class="m-boardgrid" d="M${mx} ${my} v-8 M${mx} ${my} h6"/>`; }
+  else { s+=`<rect class="m-other" x="${mx-15}" y="${my-11}" width="30" height="22" rx="6"/>`; }
+  s+=`<circle class="m-num" cx="${(x+10).toFixed(1)}" cy="${(y+10).toFixed(1)}" r="8"/><text class="m-numt" x="${(x+10).toFixed(1)}" y="${(y+13.5).toFixed(1)}">${n}</text>`;
+  return s;
+}
+function playerZone(per, np, color){
+  // zona local: el jugador mira hacia el centro (arriba en coordenadas locales)
+  let s="", x=-44;
+  per.forEach(it=>{
+    const t=it.tipo||"otro"; const q=numIn(perPlayers(it,np,"cantidad"));
+    if(t==="mano"){ const k=Math.max(1,Math.min(q||3,7)); for(let i=0;i<k;i++){ const a=(i-(k-1)/2)*9; s+=`<g transform="translate(${x+12} 14) rotate(${a})"><rect class="${it.oculto?"m-back":"m-face"}" x="-6" y="-18" width="12" height="18" rx="2"/></g>`; } if(q) s+=`<text class="m-q" x="${x+12}" y="24">×${q}</text>`; x+=30; }
+    else if(t==="tablero"){ s+=`<rect class="m-pboard" x="${x}" y="-8" width="30" height="20" rx="4" style="stroke:${color}"/>`; x+=34; }
+    else if(t==="fichas"){ s+=`<circle class="m-token" cx="${x+5}" cy="2" r="5"/><circle class="m-token" cx="${x+12}" cy="6" r="5"/>`; if(q) s+=`<text class="m-q" x="${x+9}" y="22">×${q}</text>`; x+=20; }
+    else if(t==="cartas_mesa"){ const k=Math.max(1,Math.min(q||2,4)); for(let i=0;i<k;i++) s+=cardRect(x+i*9, -6, 8, 13, "m-face"); x+=k*9+4; }
+    else if(t==="mazo"){ s+=cardRect(x+2,-8,10,15,"m-back")+cardRect(x,-6,10,15,"m-back"); x+=16; }
+    else if(t==="pantalla"){ s+=`<path class="m-screen" d="M${x} 6 l6 -12 h16 l6 12z"/>`; x+=30; }
+    else { s+=`<rect class="m-other" x="${x}" y="-4" width="12" height="12" rx="3"/>`; x+=16; }
+  });
+  return `<g transform="translate(${(44-x/2).toFixed(1)} 0)">${s}</g>`;
+}
+async function ensureMesa(g){
+  if(g.mesa) return true;
+  let reglas=g._fuenteTexto; if(!reglas){ const off=await findRules(str(g.titulo)).catch(()=>null); if(off&&off.texto) reglas=String(off.texto); }
+  const ctx=(reglas? "REGLAMENTO:\n"+reglas.slice(0,60000) : "RESUMEN DE REGLAS:\n"+str(g.referencia)+"\nPREPARACIÓN:\n"+arr(g.preparacion).map(str).join("\n")+"\nCOMPONENTES:\n"+JSON.stringify(g.componentes||[]));
+  const m=await sample.json("Describe cómo queda la mesa de «"+str(g.titulo)+"» al terminar la preparación, según este reglamento. Centro: lo compartido (tablero, mazo de robo, descarte, filas de cartas boca arriba, reservas de fichas, dados…). Jugador: lo que tiene delante cada jugador. Cantidades exactas del reglamento; si cambian con el número de jugadores, ponlas en por_jugadores. Como mucho 7 elementos en el centro y 5 por jugador. No inventes nada.\n\n"+ctx+"\n\nResponde SOLO con JSON con esta forma:\n"+MESA_SCHEMA);
+  if(!m || (!arr(m.centro).length && !arr(m.jugador).length)) throw new Error("mesa vacía");
+  g.mesa=m;
+  if(state.game===g && state.docId){ try{ await libRef().doc(state.docId).set({tipo:"juego", titulo:str(g.titulo), creado:(g._meta&&g._meta.creado)||Date.now(), datos:JSON.stringify(g).slice(0,240000)}); }catch(e){} }
+  return true;
 }
 
 /* ---------- guion / presenter ---------- */
@@ -1135,7 +1281,7 @@ function renderCol(){
 $("#colSearch").addEventListener("input", renderCol);
 $("#colSort").addEventListener("change", renderCol);
 $("#colFilters").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; col.filter=b.dataset.f; $("#colFilters").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderCol(); });
-$("#mainNav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; stopTts(); if(b.dataset.go==="col"){ show("#vCol"); renderCol(); } else { show("#vHome"); loadLibrary(); } });
+$("#mainNav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; stopTts(); if(b.dataset.go==="col"){ show("#vCol"); renderCol(); } else if(b.dataset.go==="score"){ show("#vScore"); renderScoreHome(); } else { show("#vHome"); loadLibrary(); } });
 $("#btnExportCol").onclick=()=>{ if(!col.juegos.length) return toast("La colección está vacía"); copy("🎲 Mi colección ("+col.juegos.length+")\n"+col.juegos.map(j=>j.nombre).sort((a,b)=>a.localeCompare(b,"es")).map(n=>"• "+n).join("\n")); };
 
 function modal(){ const m=el("div","modal"); const c=el("div","card stack wide"); m.append(c); m.addEventListener("click",e=>{ if(e.target===m) m.remove(); }); document.body.append(m); return {m,c}; }
@@ -1176,6 +1322,7 @@ function openGameModal(j){
   } else ni.focus();
 }
 $("#btnAddOne").onclick=()=>openGameModal(null);
+$("#btnScoreHere").onclick=()=>newMatchDialog({juego:str(state.game.titulo)});
 $("#btnPrep").onclick=()=>prepareCollection();
 function explainFromCol(name){
   show("#vHome"); $("#gName").value=name;
@@ -1431,6 +1578,163 @@ $("#btnPick").onclick=async()=>{
   }
   btn.disabled=false; btn.textContent="Elegid por mí";
 };
+
+
+/* ================= PARTIDAS: hojas de puntuación ================= */
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function dayKey(t){ const d=new Date(t); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dayLabel(k){ const [y,m,d]=k.split("-").map(Number); const hoy=dayKey(Date.now()); const s="Sesión del "+d+" de "+MESES[m-1]+(y!==new Date().getFullYear()? " de "+y : ""); return k===hoy? s+" (hoy)" : s; }
+const players={ list:[] }, matches={ list:[] };
+async function loadPlayers(){ try{ players.list=(await db.collection("jugadores").get()).docs.map(d=>Object.assign({id:d.id}, d.data())); }catch(e){ players.list=[]; } players.list.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")); }
+async function loadMatches(){ try{ matches.list=(await db.collection("partidas").get()).docs.map(d=>Object.assign({id:d.id}, d.data())); }catch(e){ matches.list=[]; } matches.list.sort((a,b)=>b.creado-a.creado); }
+function playerById(id){ return players.list.find(p=>p.id===id) || {id, nombre:"Jugador"}; }
+function avatar(p, size){ const s=size||40;
+  if(p.foto){ const im=el("img","pav"); im.src=p.foto; im.alt=""; im.style.width=s+"px"; im.style.height=s+"px"; return im; }
+  const d=el("span","pav letter", (p.nombre||"?").trim().charAt(0).toUpperCase()); d.style.width=s+"px"; d.style.height=s+"px"; d.style.background=colorFor(p.nombre||"?"); d.style.fontSize=Math.round(s*0.45)+"px"; return d; }
+function totals(m){ return m.jugadores.map((_,i)=>m.rondas.reduce((a,r)=>a+(Number(r[i])||0),0)); }
+function ranking(m){ const t=totals(m); const idx=t.map((v,i)=>i).sort((a,b)=> m.menos? t[a]-t[b] : t[b]-t[a]); const pos=new Array(t.length); let last=null, p=0; idx.forEach((i,k)=>{ if(t[i]!==last){ p=k+1; last=t[i]; } pos[i]=p; }); return {t, idx, pos}; }
+function hasScores(m){ return m.rondas.some(r=>r.some(v=>v!==""&&v!=null)); }
+async function saveMatch(m){ try{ await db.collection("partidas").doc(m.id).set(m); }catch(e){ toast("No se pudo guardar la partida"); } }
+let saveT=null; function saveMatchSoon(m){ clearTimeout(saveT); saveT=setTimeout(()=>saveMatch(m),400); }
+
+async function renderScoreHome(){
+  $("#scoreTable").classList.add("hidden"); const box=$("#scoreHome"); box.classList.remove("hidden"); box.textContent="";
+  await Promise.all([loadPlayers(), loadMatches()]);
+  const top=el("section","card stack");
+  const hrow=el("div","row"); hrow.append(el("h2",null,"Partidas"), el("span","spacer")); top.append(hrow);
+  top.append(el("p","note","Apunta los puntos de cada jugador ronda a ronda, sin gastar el papel del juego."));
+  const nb=el("button","btn primary block","Nueva partida"); nb.onclick=()=>newMatchDialog({}); top.append(nb);
+  box.append(top);
+  // ranking de la mesa
+  const wins={}; matches.list.filter(m=>m.terminada && hasScores(m)).forEach(m=>{ const r=ranking(m); r.idx.filter(i=>r.pos[i]===1).forEach(i=>{ const id=m.jugadores[i]; wins[id]=(wins[id]||0)+1; }); });
+  const wl=Object.entries(wins).sort((a,b)=>b[1]-a[1]);
+  if(wl.length){ const rk=el("section","card"); rk.append(el("h3",null,"Ranking de la mesa")); const ol=el("ol","rank");
+    wl.slice(0,8).forEach(([id,n])=>{ const p=playerById(id); const li=el("li"); li.append(avatar(p,36), el("span",null,p.nombre), el("b",null, n+(n===1?" victoria":" victorias"))); ol.append(li); }); rk.append(ol); box.append(rk); }
+  // sesiones por día
+  const byDay={}; matches.list.forEach(m=>{ (byDay[m.dia]=byDay[m.dia]||[]).push(m); });
+  const days=Object.keys(byDay).sort().reverse();
+  if(!days.length){ const e=el("section","empty"); e.append(el("p",null,"Todavía no hay partidas. Crea la primera y añade a los jugadores con su foto.")); box.append(e); }
+  days.forEach(d=>{ const sec=el("section","session"); sec.append(el("h3",null,dayLabel(d)));
+    byDay[d].forEach(m=>{ const row=el("button","matchrow"); const cj=findGame(m.juego); row.append(smallAv(m.juego, cj));
+      const info=el("span","mi"); info.append(el("b",null,m.juego));
+      const r=ranking(m); const win=hasScores(m)? r.idx.filter(i=>r.pos[i]===1).map(i=>playerById(m.jugadores[i]).nombre).join(" y ") : "";
+      info.append(el("small",null, m.jugadores.length+" jugadores"+(win? ", gana "+win : "")+(m.terminada? "" : ", en juego"))); row.append(info);
+      const faces=el("span","faces"); m.jugadores.slice(0,5).forEach(id=>faces.append(avatar(playerById(id),26))); row.append(faces);
+      row.onclick=()=>openMatch(m.id); sec.append(row); });
+    box.append(sec); });
+  // jugadores
+  const pj=el("section","card"); pj.append(el("h3",null,"Jugadores"));
+  const pr=el("div","playerchips"); players.list.forEach(p=>{ const b=el("button","pchip"); b.append(avatar(p,32), el("span",null,p.nombre)); b.onclick=()=>playerDialog(p, ()=>renderScoreHome()); pr.append(b); });
+  const add=el("button","btn small","Nuevo jugador"); add.onclick=()=>playerDialog(null, ()=>renderScoreHome());
+  pj.append(pr, add); box.append(pj);
+}
+
+async function resizePhoto(file){ const b=await shrink(file,256,.82); return await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }); }
+function playerDialog(p, done){
+  const isNew=!p; p = p || {id:"p"+Date.now().toString(36), nombre:"", foto:""};
+  const {m,c}=modal(); c.append(el("h2",null,isNew? "Nuevo jugador":"Editar jugador"));
+  const ph=el("div","photopick"); let foto=p.foto||"";
+  const prev=el("div","pprev"); const paint=()=>{ prev.textContent=""; prev.append(avatar({nombre:ni.value||"?", foto},96)); };
+  const cam=el("input"); cam.type="file"; cam.accept="image/*"; cam.setAttribute("capture","user"); cam.className="hidden";
+  const gal=el("input"); gal.type="file"; gal.accept="image/*"; gal.className="hidden";
+  const lc=el("label","btn small","Hacer foto"); lc.append(cam); const lg=el("label","btn small","Elegir foto"); lg.append(gal);
+  const onf=async e=>{ const f=e.target.files[0]; if(!f) return; try{ foto=await resizePhoto(f); paint(); }catch(err){ toast("No pude abrir la foto"); } e.target.value=""; };
+  cam.onchange=onf; gal.onchange=onf;
+  const qb=el("button","btn small","Quitar foto"); qb.onclick=()=>{ foto=""; paint(); };
+  const btns=el("div","row"); btns.append(lc,lg,qb); ph.append(prev,btns); c.append(ph);
+  const lab=el("label","lbl","Nombre"); const ni=el("input","input"); ni.value=p.nombre; ni.placeholder="Cómo le llamáis en la mesa"; ni.oninput=paint; lab.htmlFor="pname"; ni.id="pname"; const nb=el("div"); nb.append(lab,ni); c.append(nb);
+  paint();
+  const row=el("div","row");
+  if(!isNew){ const del=el("button","btn small","Borrar jugador"); del.onclick=async()=>{ if(!del.dataset.ok){ del.dataset.ok="1"; del.textContent="Pulsa otra vez para borrar"; return; } await db.collection("jugadores").doc(p.id).delete(); m.remove(); toast("Jugador borrado"); done&&done(null); }; row.append(del); }
+  row.append(el("span","spacer")); const cancel=el("button","btn small","Cancelar"); cancel.onclick=()=>m.remove();
+  const save=el("button","btn small primary", isNew? "Crear jugador":"Guardar"); save.onclick=async()=>{ const n=ni.value.trim(); if(!n){ ni.focus(); toast("Ponle un nombre"); return; }
+    const doc={nombre:n, foto, creado:p.creado||Date.now()}; await db.collection("jugadores").doc(p.id).set(doc); m.remove(); toast(isNew? "Jugador creado":"Guardado"); await loadPlayers(); done&&done(Object.assign({id:p.id},doc)); };
+  row.append(cancel, save); c.append(row); if(isNew) setTimeout(()=>ni.focus(),50);
+}
+
+async function newMatchDialog(pre){
+  await loadPlayers();
+  const {m,c}=modal(); c.append(el("h2",null,"Nueva partida"));
+  c.append(el("p","note",dayLabel(dayKey(Date.now()))));
+  const gl=el("label","lbl","Juego"); const gi=el("input","input"); gi.id="mgame"; gl.htmlFor="mgame"; gi.placeholder="Escribe o elige de tu colección"; gi.value=pre.juego||""; gi.setAttribute("list","colList");
+  const gb=el("div"); gb.append(gl,gi); c.append(gb);
+  const lim=el("p","note"); c.append(lim);
+  const selected=new Set(pre.jugadores||[]);
+  const pl=el("div","playerchips"); c.append(el("b",null,"Quién juega"), pl);
+  function range(){ const r=gameRange(gi.value.trim()); return r; }
+  function paint(){ pl.textContent=""; const r=range();
+    lim.textContent = r.known ? "Este juego es de "+(r.min===r.max? r.min : r.min+" a "+r.max)+" jugadores." : "";
+    players.list.forEach(p=>{ const b=el("button","pchip"); b.type="button"; b.setAttribute("aria-pressed", selected.has(p.id)); b.append(avatar(p,32), el("span",null,p.nombre));
+      const full = r.known && !selected.has(p.id) && selected.size>=r.max; b.disabled=full;
+      b.onclick=()=>{ if(selected.has(p.id)) selected.delete(p.id); else selected.add(p.id); paint(); }; pl.append(b); });
+    const add=el("button","pchip add"); add.type="button"; add.append(el("span",null,"+ Nuevo jugador")); add.onclick=()=>playerDialog(null, np=>{ if(np){ const r2=range(); if(!(r2.known && selected.size>=r2.max)) selected.add(np.id); } paint(); }); pl.append(add);
+    go.disabled = selected.size<1 || (r.known && (selected.size<r.min || selected.size>r.max));
+    go.textContent = selected.size? "Empezar con "+selected.size+(selected.size===1?" jugador":" jugadores") : "Elige a los jugadores";
+  }
+  gi.addEventListener("input", paint);
+  const row=el("div","row"); const cancel=el("button","btn small","Cancelar"); cancel.onclick=()=>m.remove();
+  const go=el("button","btn primary","Empezar"); row.append(cancel, el("span","spacer"), go); c.append(row);
+  go.onclick=async()=>{ const juego=gi.value.trim()||"Partida"; const ids=players.list.filter(p=>selected.has(p.id)).map(p=>p.id);
+    const mt={id:"m"+Date.now().toString(36), dia:dayKey(Date.now()), juego, jugadores:ids, rondas:[ids.map(()=>"")], creado:Date.now(), terminada:false, menos:false};
+    await saveMatch(mt); m.remove(); show("#vScore"); openMatch(mt.id, mt); };
+  paint();
+}
+
+async function openMatch(id, given){
+  if(!given){ await Promise.all([loadPlayers(), loadMatches()]); }
+  const mt=given || matches.list.find(x=>x.id===id); if(!mt) return;
+  $("#scoreHome").classList.add("hidden"); const box=$("#scoreTable"); box.classList.remove("hidden"); box.textContent=""; window.scrollTo(0,0);
+  const head=el("section","card stack");
+  const tr=el("div","titlerow2"); const cj=findGame(mt.juego); tr.append(smallAv(mt.juego,cj)); const tt=el("div"); tt.append(el("h2",null,mt.juego), el("p","note",dayLabel(mt.dia))); tr.append(tt); head.append(tr);
+  const opts=el("div","row");
+  const who=el("button","btn small","¿Quién empieza?"); who.onclick=()=>pickStarter(mt, grid);
+  const lessL=el("label","toggle"); const less=el("input"); less.type="checkbox"; less.checked=!!mt.menos; less.onchange=()=>{ mt.menos=less.checked; saveMatchSoon(mt); paintTotals(); }; lessL.append(less, el("span",null,"Gana quien tiene menos puntos"));
+  opts.append(who, lessL); head.append(opts);
+  box.append(head);
+  const wrap=el("div","sheetwrap"); const grid=el("table","sheet"); wrap.append(grid); box.append(wrap);
+  const thead=el("thead"); const hr=el("tr"); hr.append(el("th",null,"Ronda"));
+  mt.jugadores.forEach(pid=>{ const p=playerById(pid); const th=el("th"); th.scope="col"; th.dataset.pid=pid; th.append(avatar(p,40), el("span",null,p.nombre)); hr.append(th); });
+  thead.append(hr); grid.append(thead);
+  const tb=el("tbody"); grid.append(tb);
+  const tf=el("tfoot"); const trT=el("tr","tot"); trT.append(el("th",null,"Total")); mt.jugadores.forEach(()=>trT.append(el("td"))); const trP=el("tr","pos"); trP.append(el("th",null,"Puesto")); mt.jugadores.forEach(()=>trP.append(el("td"))); tf.append(trT,trP); grid.append(tf);
+  function paintRows(){ tb.textContent=""; mt.rondas.forEach((r,ri)=>{ const row=el("tr"); row.append(el("th",null,String(ri+1)));
+      r.forEach((v,ci)=>{ const td=el("td"); const inp=el("input","cell"); inp.type="text"; inp.inputMode="numeric"; inp.setAttribute("pattern","-?[0-9]*"); inp.value=v; inp.setAttribute("aria-label","Ronda "+(ri+1)+", "+playerById(mt.jugadores[ci]).nombre);
+        inp.oninput=()=>{ const s=inp.value.replace(/[^0-9-]/g,"").replace(/(?!^)-/g,""); if(s!==inp.value) inp.value=s; mt.rondas[ri][ci]=s; saveMatchSoon(mt); paintTotals(); };
+        inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); const nx=tb.querySelector(`tr:nth-child(${ri+1}) td:nth-child(${ci+3}) input`) || tb.querySelector(`tr:nth-child(${ri+2}) td:nth-child(2) input`); if(nx) nx.focus(); else addRound(); } };
+        td.append(inp); row.append(td); });
+      tb.append(row); }); paintTotals(); }
+  function paintTotals(){ const r=ranking(mt); const any=hasScores(mt);
+    [...trT.querySelectorAll("td")].forEach((td,i)=>td.textContent=String(r.t[i]));
+    [...trP.querySelectorAll("td")].forEach((td,i)=>{ td.textContent= any? r.pos[i]+"º" : ""; td.classList.toggle("first", any && r.pos[i]===1); });
+    [...hr.querySelectorAll("th[data-pid]")].forEach((th,i)=>th.classList.toggle("first", any && r.pos[i]===1)); }
+  function addRound(){ mt.rondas.push(mt.jugadores.map(()=>"")); saveMatchSoon(mt); paintRows(); const last=tb.querySelector("tr:last-child td input"); if(last) last.focus(); }
+  paintRows();
+  const acts=el("div","row sheetacts");
+  const ar=el("button","btn","Añadir ronda"); ar.onclick=addRound;
+  const delr=el("button","btn small","Quitar última ronda"); delr.onclick=()=>{ if(mt.rondas.length>1){ mt.rondas.pop(); saveMatchSoon(mt); paintRows(); } };
+  acts.append(ar, delr); box.append(acts);
+  const end=el("section","card stack endcard");
+  const fin=el("button","btn primary block", mt.terminada? "Partida terminada" : "Terminar partida");
+  fin.onclick=async()=>{ mt.terminada=true; await saveMatch(mt); showPodium(); };
+  const back=el("button","btn small","Volver a partidas"); back.onclick=()=>{ renderScoreHome(); window.scrollTo(0,0); };
+  const delm=el("button","btn small","Borrar partida"); delm.onclick=async()=>{ if(!delm.dataset.ok){ delm.dataset.ok="1"; delm.textContent="Pulsa otra vez para borrar"; return; } await db.collection("partidas").doc(mt.id).delete(); toast("Partida borrada"); renderScoreHome(); };
+  const podium=el("div","podium");
+  function showPodium(){ podium.textContent=""; if(!hasScores(mt)) return; const r=ranking(mt);
+    podium.append(el("h3",null,"Clasificación"));
+    const ol=el("ol","rank"); r.idx.forEach(i=>{ const p=playerById(mt.jugadores[i]); const li=el("li"); if(r.pos[i]===1) li.classList.add("first"); li.append(el("span","rp",r.pos[i]+"º"), avatar(p,36), el("span",null,p.nombre), el("b",null,String(r.t[i]))); ol.append(li); });
+    podium.append(ol);
+    const again=el("button","btn primary block","Otra partida con estos jugadores"); again.onclick=()=>newMatchDialog({jugadores:mt.jugadores.slice()});
+    const same=el("button","btn small","Otra a "+mt.juego); same.onclick=()=>newMatchDialog({juego:mt.juego, jugadores:mt.jugadores.slice()});
+    podium.append(again, same); fin.textContent="Partida terminada"; }
+  end.append(podium, fin); const r2=el("div","row"); r2.append(back, el("span","spacer"), delm); end.append(r2); box.append(end);
+  if(mt.terminada) showPodium();
+}
+function pickStarter(mt, grid){
+  const n=mt.jugadores.length; if(!n) return; const k=Math.floor(Math.random()*n); const p=playerById(mt.jugadores[k]);
+  const ths=[...grid.querySelectorAll("thead th[data-pid]")]; ths.forEach(t=>t.classList.remove("starter")); if(ths[k]) ths[k].classList.add("starter");
+  const {m,c}=modal(); c.classList.add("starterbox"); c.append(avatar(p,120), el("h2",null,"Empieza "+p.nombre));
+  const ok=el("button","btn primary block","Vamos"); ok.onclick=()=>m.remove(); c.append(ok);
+}
 
 /* ---------- ajustes ---------- */
 function openSettings(first){
