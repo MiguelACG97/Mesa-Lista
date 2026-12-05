@@ -45,6 +45,11 @@
       <div class="bar prep" aria-hidden="true"><div id="prepBar"></div></div>
       <p id="prepState" class="note" role="status"></p>
       <button class="btn primary" id="btnPrep">Preparar mi colección</button>
+      <p class="note" id="usoHoy"></p>
+      <details class="opts" id="queueBox">
+        <summary><span>Ver la cola<small id="queueSum"></small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <div id="queueList"></div>
+      </details>
     </section>
     <section class="card stack" id="pickCard">
       <h3>¿A qué jugamos hoy?</h3>
@@ -193,13 +198,16 @@
         <button class="btn small" id="btnCopyAll">Copiar explicación</button>
         <button class="btn small" id="btnRedo">Otro estilo</button>
         <button class="btn small hidden" id="btnAddCol">Añadir a mi colección</button>
-        <button class="btn small" id="btnScoreHere">Apuntar puntos</button>
-        <button class="btn small" id="btnQuiz">Test de reglas</button>
-        <button class="btn small ttsOnly" id="btnHands">Manos libres</button>
       </div>
     </section>
+    <div class="actionbar" id="actionBar">
+      <button class="btn primary ttsOnly" id="btnHands"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Enséñame</button>
+      <button class="btn" id="btnScoreHere">Apuntar puntos</button>
+      <button class="btn" id="btnQuiz">Test</button>
+    </div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="exp" aria-selected="true">Explicación</button>
+      <button role="tab" data-tab="exp" aria-selected="true">Reglas</button>
+      <button role="tab" data-tab="ficha" aria-selected="false">Ficha</button>
       <button role="tab" data-tab="guion" aria-selected="false">Guion</button>
       <button role="tab" data-tab="chuleta" aria-selected="false">Chuleta</button>
       <button role="tab" data-tab="dudas" aria-selected="false">Dudas</button>
@@ -208,6 +216,7 @@
     <div id="tGuion" class="stack hidden"></div>
     <div id="tChuleta" class="stack hidden"></div>
     <div id="tDudas" class="hidden"></div>
+    <div id="tFicha" class="stack hidden"></div>
   </main>
 </div>
 
@@ -426,6 +435,8 @@ const SCHEMA = `{
  "acciones": [{"nombre":"", "detalle":""}],
  "fin_partida": "cuándo termina la partida",
  "puntuacion": ["cómo se puntúa / desempates"],
+ "inicio_rapido": ["3 a 5 frases cortas: lo mínimo para empezar a jugar en 2 minutos"],
+ "errores": [{"mal":"lo que la gente suele hacer mal", "bien":"cómo es de verdad según el reglamento"}],
  "reglas_olvidadas": ["reglas que la gente suele olvidar o hacer mal"],
  "consejos": ["consejos para la primera partida"],
  "variantes": ["ajustes según nº de jugadores o variantes oficiales"],
@@ -445,7 +456,13 @@ const MESA_SCHEMA = `{
 /* reglamentos oficiales encontrados en internet y guardados en reglas/<id> */
 let rulesCache=null, lastRulesUsed=null;
 function slug(s){ return norm(s).replace(/ /g,"-").slice(0,80)||("juego-"+Date.now()); }
-async function searchRules(name){
+const rulesInflight=new Map();
+function searchRules(name){
+  const k=norm(name); if(rulesInflight.has(k)) return rulesInflight.get(k);
+  const p=searchRulesInner(name).finally(()=>rulesInflight.delete(k)); rulesInflight.set(k,p); return p;
+}
+async function searchRulesInner(name){
+  const yaHay=await findRules(name); if(yaHay) return yaHay;
   const cj=findGame(name); const orig = cj? cj.nombre : "";
   const prompt="Busca en internet el REGLAMENTO OFICIAL del juego de mesa «"+name+"»"+(orig&&orig!==name? " (nombre original: «"+orig+"»)":"")+(cj&&cj.bggId? " (BoardGameGeek id "+cj.bggId+")":"")+
     ". Prioriza, por este orden: el PDF o la web de reglas de la editorial (mejor la edición en español), la página de archivos y foros de BoardGameGeek, y las FAQ o erratas oficiales. "+
@@ -525,6 +542,7 @@ async function generateInner(){
     }
     if((boxMode || state.src==="nombre") && gameName && !$("#players").value && !$("#notes").value.trim()){
       const cj=findGame(gameName);
+      if(cj && prep.current===cj.id){ $("#loadTitle").textContent="«"+cj.nombre+"» se está preparando en la cola. Lo espero…"; for(let i=0;i<120 && prep.current===cj.id;i++) await sleep(1000); }
       if(cj && cj.explicadoId){
         const raw=await loadExplanationRaw(cj.explicadoId);
         try{ const sg=raw? JSON.parse(raw):null; if(sg && (sg._meta||{}).estilo===state.style){ state.game=sg; state.docId=cj.explicadoId; state.chat=[]; renderResult(); show("#vRes"); stopLoadingMsgs(); return; } }catch(e){}
@@ -624,7 +642,13 @@ function renderResult(){
   $("#rTitle").textContent=str(g.titulo);
   { const cj=findGame(str(g.titulo)); const rt=$("#rTitle"); let row=rt.parentElement.classList.contains("titlerow")? rt.parentElement : null;
     if(!row){ row=el("div","titlerow"); rt.replaceWith(row); row.append(rt); }
-    row.querySelectorAll("img").forEach(x=>x.remove()); if(hasImg(cj)) row.append(coverImg(cj)); }
+    row.querySelectorAll("img, .headbtns").forEach(x=>x.remove()); if(hasImg(cj)) row.append(coverImg(cj));
+    const hb=el("div","headbtns");
+    const fav=el("button","iconbtn2"); const isFav=!!(cj&&cj.fav); fav.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>'; fav.setAttribute("aria-label", isFav? "Quitar de favoritos":"Añadir a favoritos"); fav.setAttribute("aria-pressed", isFav);
+    fav.onclick=()=>{ const j=findGame(str(g.titulo)); if(!j){ toast("Añádelo antes a tu colección"); return; } j.fav=!j.fav; colSave(); fav.setAttribute("aria-pressed", j.fav); toast(j.fav? "Añadido a favoritos":"Quitado de favoritos"); };
+    const sh=el("button","iconbtn2"); sh.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6h14v-6"/></svg>'; sh.setAttribute("aria-label","Compartir la explicación");
+    sh.onclick=async()=>{ const t=fullText(); if(!(await MLShare(str(g.titulo), t))) copy(t); };
+    hb.append(fav, sh); row.append(hb); }
   const pills=$("#rPills"); pills.textContent="";
   if(g.jugadores) pills.append(el("span","pill",str(g.jugadores)+" jugadores"));
   if(g.duracion) pills.append(el("span","pill",str(g.duracion)));
@@ -778,9 +802,19 @@ function renderExp(){
   box.append(expansionsBlock(g));
   let n=0;
   function add(color, title, build, opts){
-    const s=section(color, title); s.id="sec-"+(++n); s.tabIndex=-1; if(opts&&opts.hl) s.classList.add("hl"); build(s); box.append(s);
-    const li=el("li"); const a=el("a",null,title); a.href="#"+s.id; a.onclick=ev=>{ ev.preventDefault(); s.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches? "auto":"smooth", block:"start"}); s.focus({preventScroll:true}); }; li.append(a); tocList.append(li);
+    const s=el("details","card sec"); s.id="sec-"+(++n); s.tabIndex=-1; if(opts&&opts.hl) s.classList.add("hl"); if(opts&&opts.open) s.open=true;
+    const sm=el("summary"); const h3=el("h3"); const bd=el("span","badge"); bd.style.background="var(--"+color+")"; h3.append(bd, document.createTextNode(title)); sm.append(h3);
+    const chev=el("span","chev"); chev.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; sm.append(chev); s.append(sm);
+    const body=el("div","secbody"); s.append(body); build(body);
+    const tools=el("div","sectools");
+    if(tts){ const ls=el("button","linkbtn"); ls.innerHTML=ICO.speaker+"<span>Escuchar</span>"; ls.onclick=()=>speakSection(title, body, ls); tools.append(ls); }
+    if(SEC_KEYS[title]){ const fx=el("button","linkbtn","Corregir esta parte"); fx.onclick=()=>fixSection(g, title); tools.append(fx); }
+    if(tools.childNodes.length) body.append(tools);
+    box.append(s);
+    const li=el("li"); const a=el("a",null,title); a.href="#"+s.id; a.onclick=ev=>{ ev.preventDefault(); s.open=true; s.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches? "auto":"smooth", block:"start"}); s.focus({preventScroll:true}); }; li.append(a); tocList.append(li);
   }
+  const ini=arr(g.inicio_rapido).length? arr(g.inicio_rapido) : [g.gancho, g.objetivo, arr(g.turno).length? "En tu turno: "+arr(g.turno).map(t=>typeof t==="object"? t.paso : str(t)).filter(Boolean).join(", ")+"." : "", g.fin_partida].filter(Boolean).map(str);
+  if(ini.length) add("yellow","Inicio rápido", s=>{ s.append(el("p","note","A jugar en 2 minutos")); s.lastChild.style.marginBottom="8px"; s.append(list(ini)); }, {open:true});
   const comp=arr(g.componentes);
   if(comp.length) add("yellow","Qué hay en la caja", s=>{ const c=el("ul","boxlist");
     comp.forEach(x=>{ const li=el("li"); if(typeof x==="object"){ li.append(el("b",null,[x.cantidad,x.nombre].filter(Boolean).join(" ").trim()||x.nombre||"")); if(x.para_que) li.append(el("span",null,x.para_que)); } else li.textContent=str(x); c.append(li); }); s.append(c); });
@@ -800,7 +834,9 @@ function renderExp(){
     if(g.fin_partida) s.append(el("p",null,str(g.fin_partida)));
     if(arr(g.puntuacion).length){ const l=list(arr(g.puntuacion)); l.style.marginTop="8px"; s.append(l); }
     const sc=el("button","btn small","Apuntar puntos de esta partida"); sc.style.marginTop="12px"; sc.onclick=()=>newMatchDialog({juego:str(g.titulo)}); s.append(sc); });
-  if(arr(g.reglas_olvidadas).length) add("red","Reglas que todo el mundo olvida", s=>s.append(list(arr(g.reglas_olvidadas))), {hl:true});
+  const errs=arr(g.errores).filter(e=>e && (e.mal||e.bien));
+  if(errs.length) add("red","Errores comunes", s=>{ const ul=el("ul","errlist"); errs.forEach(e=>{ const li=el("li"); const p1=el("p","mal"); p1.append(el("b",null,"Incorrecto: "), document.createTextNode(str(e.mal))); const p2=el("p","bien"); p2.append(el("b",null,"Correcto: "), document.createTextNode(str(e.bien))); li.append(p1,p2); ul.append(li); }); s.append(ul); }, {hl:true});
+  else if(arr(g.reglas_olvidadas).length) add("red","Reglas que todo el mundo olvida", s=>s.append(list(arr(g.reglas_olvidadas))), {hl:true});
   if(arr(g.consejos).length) add("yellow","Consejos para la primera partida", s=>s.append(list(arr(g.consejos))));
   if(arr(g.variantes).length) add("blue","Según cuántos seáis y variantes", s=>s.append(list(arr(g.variantes))));
   if(arr(g.dudas_manual).length) add("red","Lo que el manual no deja claro", s=>s.append(list(arr(g.dudas_manual))));
@@ -813,6 +849,65 @@ function renderExp(){
     if(!/PDF/.test(fuente)){ const bb=el("button","btn small","Usar el manual de BGG"); bb.style.marginTop="12px"; bb.onclick=()=>openBggManual(str(g.titulo)); s.append(bb); }
     s.append(Object.assign(el("p","note","La IA puede equivocarse: ante la duda, manda el manual."),{style:"margin-top:12px"}));
   });
+}
+
+const SEC_KEYS={"Inicio rápido":["inicio_rapido"],"Qué hay en la caja":["componentes"],"Cómo se gana":["objetivo"],"Preparación":["preparacion"],"Así queda la mesa":["mesa"],"Cómo es un turno":["turno"],"Acciones posibles":["acciones"],"Fin de la partida y puntos":["fin_partida","puntuacion"],"Errores comunes":["errores"],"Reglas que todo el mundo olvida":["reglas_olvidadas"],"Consejos para la primera partida":["consejos"],"Según cuántos seáis y variantes":["variantes"],"Lo que el manual no deja claro":["dudas_manual"]};
+async function speakSection(title, body, btn){
+  if(!tts) return; const c=body.cloneNode(true); c.querySelectorAll("svg, button, .chips, .sectools").forEach(x=>x.remove());
+  const t=(title+". "+c.textContent.replace(/\s+/g," ")).slice(0,1900);
+  btn.classList.add("on"); try{ await tts.speak(t,{language:"es"}); }catch(e){} btn.classList.remove("on");
+}
+function fixSection(g, title){
+  const keys=SEC_KEYS[title]; const {m,c}=modal();
+  c.append(el("h2",null,"Corregir «"+title+"»"), el("p","note","Cuéntame qué está mal o qué falta. Lo reviso con el reglamento y rehago solo esta parte."));
+  const ta=el("textarea","input"); ta.placeholder="Ej.: con 4 jugadores se reparten 6 cartas, no 5"; c.append(ta);
+  const row=el("div","row"); const cancel=el("button","btn small","Cancelar"); cancel.onclick=()=>m.remove();
+  const ok=el("button","btn primary","Corregir"); row.append(cancel, el("span","spacer"), ok); c.append(row);
+  ok.onclick=async()=>{ const nota=ta.value.trim(); if(!nota){ ta.focus(); return; } ok.disabled=true; ok.textContent="Revisando…";
+    try{
+      const reglas=g._fuenteTexto || ((await findRules(str(g.titulo)).catch(()=>null))||{}).texto || str(g.referencia);
+      const actual={}; keys.forEach(k=>actual[k]=g[k]);
+      const r=await sample.json("Eres un experto en el juego «"+str(g.titulo)+"». El usuario dice que esta parte de la explicación está mal: «"+nota+"». Compruébalo con el reglamento y devuelve esta parte corregida, con la misma forma JSON y en español de España. Si el usuario no tiene razón según el reglamento, deja lo que es correcto y añade una frase aclarándolo.\n\nPARTE ACTUAL:\n"+JSON.stringify(actual)+"\n\nREGLAMENTO:\n"+String(reglas).slice(0,50000)+"\n\nResponde SOLO con un JSON con estas claves: "+keys.join(", ")+(keys.includes("mesa")? "\nForma de mesa: "+MESA_SCHEMA : ""), {modelTier:"default"});
+      keys.forEach(k=>{ if(r && r[k]!=null) g[k]=r[k]; });
+      await persistGame(g); m.remove(); renderResult(); toast("Corregido");
+      const d=[...document.querySelectorAll("#tExp > details.sec")].find(x=>x.querySelector("h3").textContent.trim()===title); if(d){ d.open=true; d.scrollIntoView({block:"start"}); }
+    }catch(e){ ok.disabled=false; ok.textContent="Corregir"; toast("No he podido corregirlo ahora"); }
+  };
+}
+
+/* ---------- ficha del juego (Resumen y Datos, desde BGG) ---------- */
+async function renderFicha(g){
+  const box=$("#tFicha"); box.textContent=""; const title=str(g.titulo);
+  const cj=findGame(title);
+  const card=el("section","card stack ficha"); box.append(card);
+  if(hasImg(cj)){ const im=coverImg(cj,"fichacover"); card.append(im); }
+  card.append(el("h2",null, cj? cj.nombre : title));
+  const st=el("p","note","Cargando la ficha de BGG…"); card.append(st);
+  let f = cj && cj.ficha;
+  try{
+    if(!f){ let id=cj&&cj.bggId; if(!id && window.MLBgg) id=await MLBgg.search(title).catch(()=>null);
+      if(!id || !window.MLBgg || !MLBgg.details) throw new Error("sin id");
+      f=await MLBgg.details(id); f.bggId=id; if(cj){ cj.ficha=f; if(!cj.bggId) cj.bggId=id; colSave(); } }
+  }catch(e){ st.textContent="No he podido cargar la ficha de BGG ahora."; return; }
+  st.remove();
+  const tiles=el("div","tiles");
+  const tile=(v,l)=>{ if(v==null||v==="") return; const d=el("div","tile"); d.append(el("b",null,String(v)), el("span",null,l)); tiles.append(d); };
+  const pj=(f.minJ&&f.maxJ)? (f.minJ===f.maxJ? f.minJ : f.minJ+" a "+f.maxJ) : (cj? fmtPlayers(cj) : "");
+  tile(pj,"jugadores"); tile(f.minT&&f.maxT&&f.minT!==f.maxT? f.minT+" a "+f.maxT : (f.maxT||f.minT||""), "minutos"); tile(f.edad? f.edad+"+" : "", "edad"); const dec=(v,d)=>Number(v).toLocaleString("es-ES",{maximumFractionDigits:d, minimumFractionDigits:d});
+  tile(f.nota? dec(f.nota,1) : "", "nota en BGG"); tile(f.peso? dec(f.peso,1) : "", "complejidad (de 5)");
+  card.append(tiles);
+  // resumen en español (una llamada, se guarda)
+  const res=el("div","resumen"); card.append(el("h3",null,"De qué va"), res);
+  if(f.resumen){ res.append(el("p",null,f.resumen)); }
+  else if(f.desc){ res.append(el("p","note","Traduciendo la descripción…"));
+    sample("Resume en español de España, en 3 o 4 frases y sin spoilers, de qué va este juego de mesa. Sin markdown.\n\n"+String(f.desc).slice(0,4000)).then(r=>{ f.resumen=(r.text||"").trim(); if(cj){ cj.ficha=f; colSave(); } res.textContent=""; res.append(el("p",null,f.resumen)); }).catch(()=>{ res.textContent=""; res.append(el("p",null,String(f.desc).slice(0,600)+"…")); }); }
+  if(arr(f.cats).length){ card.append(el("h3",null,"Categorías")); const ch=el("div","chips tagsro"); arr(f.cats).forEach(t=>ch.append(el("span","chip",t))); card.append(ch); }
+  if(arr(f.mecs).length){ card.append(el("h3",null,"Mecánicas")); card.append(list(arr(f.mecs))); }
+  const exps=collectionExpansions(title); if(exps.length){ card.append(el("h3",null,"Expansiones que tienes")); card.append(list(exps)); }
+  const tb=el("table","stt datos"); const rows=[["Diseño", arr(f.dis).join(", ")],["Año", f.anio],["Jugadores", pj],["Duración", (f.minT||f.maxT)? (f.minT&&f.maxT&&f.minT!==f.maxT? f.minT+" a "+f.maxT : (f.maxT||f.minT))+" min" : ""],["Edad mínima", f.edad? f.edad+" años":""],["Complejidad", f.peso? dec(f.peso,2)+" de 5":""],["Nota en BGG", f.nota? dec(f.nota,1)+" de 10":""]];
+  rows.forEach(([k,v])=>{ if(!v) return; const tr=el("tr"); const th=el("th",null,k); th.scope="row"; tr.append(th, el("td",null,String(v))); tb.append(tr); });
+  card.append(el("h3",null,"Datos"), tb);
+  if(f.bggId){ const a=extLink("Ver en BGG","https://boardgamegeek.com/boardgame/"+encodeURIComponent(f.bggId)); card.append(a); }
 }
 
 /* ---------- la mesa dibujada ---------- */
@@ -967,7 +1062,7 @@ function chuletaData(){
   return {
     turno: arr(ch.turno).length? arr(ch.turno) : arr(g.turno).map(t=>typeof t==="object"? t.paso : str(t)),
     puntos: arr(ch.puntos).length? arr(ch.puntos) : arr(g.puntuacion),
-    recuerda: arr(ch.recuerda).length? arr(ch.recuerda) : arr(g.reglas_olvidadas)
+    recuerda: arr(ch.recuerda).length? arr(ch.recuerda) : (arr(g.errores).length? arr(g.errores).map(e=>str(e.bien)) : arr(g.reglas_olvidadas))
   };
 }
 function chuletaText(){
@@ -1062,7 +1157,8 @@ document.querySelector(".tabs").addEventListener("click", e=>{ const b=e.target.
 function selectTab(t){
   document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===t));
   $("#tExp").classList.toggle("hidden",t!=="exp"); $("#tGuion").classList.toggle("hidden",t!=="guion");
-  $("#tChuleta").classList.toggle("hidden",t!=="chuleta"); $("#tDudas").classList.toggle("hidden",t!=="dudas");
+  $("#tChuleta").classList.toggle("hidden",t!=="chuleta"); $("#tDudas").classList.toggle("hidden",t!=="dudas"); $("#tFicha").classList.toggle("hidden",t!=="ficha");
+  if(t==="ficha") renderFicha(state.game);
   if(t!=="guion") stopTts();
 }
 function fullText(){
@@ -1346,10 +1442,43 @@ async function openExplained(id, name){
   try{ state.game=JSON.parse(raw); state.docId=id; state.chat=[]; renderResult(); show("#vRes"); }catch(e){ toast("No se pudo abrir"); }
 }
 
+/* ---- cola de análisis ---- */
+function queueState(j){
+  if(j.expansion) return null;
+  if(prep.current===j.id) return "ahora";
+  if(j.explicadoId) return "hecho";
+  if(j.prep==="sin_reglamento") return "sin";
+  if(j.prep==="omitido") return "omitido";
+  if(j.prep==="error") return "error";
+  return "cola";
+}
+const QLABEL={ahora:"Analizando ahora", cola:"En cola", hecho:"Listo", sin:"Sin reglamento en internet", omitido:"Quitado de la cola", error:"Falló dos veces"};
+function renderQueue(){
+  const box=$("#queueList"); if(!box) return;
+  const u=(window.MLUso? MLUso.hoy() : {busquedas:0, llamadas:0});
+  $("#usoHoy").textContent="Hoy llevas "+u.busquedas+(u.busquedas===1?" búsqueda":" búsquedas")+" y "+u.llamadas+(u.llamadas===1?" llamada":" llamadas")+" a Gemini.";
+  const base=col.juegos.filter(j=>!j.expansion); const cnt={}; base.forEach(j=>{ const s=queueState(j); cnt[s]=(cnt[s]||0)+1; });
+  $("#queueSum").textContent=(cnt.ahora? "1 analizándose, ":"")+(cnt.cola||0)+" en cola, "+(cnt.hecho||0)+" listos"+((cnt.sin||0)+(cnt.error||0)? ", "+((cnt.sin||0)+(cnt.error||0))+" sin reglamento" : "")+(cnt.omitido? ", "+cnt.omitido+" quitados":"");
+  if(!$("#queueBox").open) return;
+  box.textContent="";
+  const order=["ahora","cola","error","sin","omitido","hecho"];
+  order.forEach(st=>{ const list=base.filter(j=>queueState(j)===st); if(!list.length) return;
+    box.append(el("h4","qhead",QLABEL[st]+" ("+list.length+")"));
+    const ul=el("ul","qlist");
+    list.forEach(j=>{ const li=el("li","q-"+st); li.append(smallAv(j.nombre,j), el("span",null,j.nombre));
+      if(st==="cola"){ const b=el("button","btn small","Quitar"); b.onclick=()=>{ j.prep="omitido"; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
+      if(["omitido","sin","error"].includes(st)){ const b=el("button","btn small", st==="omitido"? "Volver a la cola" : "Reintentar"); b.onclick=()=>{ delete j.prep; delete j.prepErr; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
+      if(st==="sin"){ const b=el("button","btn small","Manual de BGG"); b.onclick=()=>openBggManual(j.nombre); li.append(b); }
+      if(st==="ahora") li.append(el("small",null,"…"));
+      ul.append(li); });
+    box.append(ul); });
+}
+document.addEventListener("toggle", e=>{ if(e.target && e.target.id==="queueBox") renderQueue(); }, true);
+
 /* ---- preparar la colección por adelantado ---- */
 const prep={running:false, stop:false};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function prepTodo(){ return col.juegos.filter(j=>!j.expansion && !j.explicadoId && j.prep!=="sin_reglamento"); }
+function prepTodo(){ return col.juegos.filter(j=>!j.expansion && !j.explicadoId && !["sin_reglamento","omitido","error"].includes(j.prep)); }
 function prepPaint(msg){
   const base=col.juegos.filter(j=>!j.expansion); const hechos=base.filter(j=>j.explicadoId).length;
   const st=$("#prepState"), b=$("#btnPrep"), bar=$("#prepBar"); if(!st) return;
@@ -1357,6 +1486,7 @@ function prepPaint(msg){
   st.textContent = msg || (hechos+" de "+base.length+" juegos preparados"+(prepTodo().length? "" : ". Todo listo."));
   b.textContent = prep.running? "Pausar" : (hechos? "Seguir preparando" : "Preparar mi colección");
   b.disabled = !prep.running && !prepTodo().length;
+  renderQueue();
 }
 async function saveExplanationFor(j, g){
   const id="juego_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
@@ -1372,6 +1502,8 @@ async function prepareCollection(){
   let seguidos429=0;
   for(const j of prepTodo()){
     if(prep.stop) break;
+    if(j.explicadoId || ["sin_reglamento","omitido","error"].includes(j.prep)) continue; // ya hecho o quitado de la cola mientras tanto
+    prep.current=j.id; renderQueue();
     try{
       prepPaint("Buscando el reglamento de «"+j.nombre+"»…");
       let off=await findRules(j.nombre);
@@ -1391,10 +1523,11 @@ async function prepareCollection(){
         prepPaint("Gemini pide una pausa, sigo en un minuto…"); await sleep(65000);
       } else if(e && (e.code==="no_key"||e.code==="bad_key")){ prep.running=false; openSettings(true); prepPaint(); return; }
       else if(e && e.code==="offline"){ prep.running=false; prepPaint("Sin conexión. Pulsa «Seguir preparando» cuando vuelvas a tenerla."); return; }
-      else { console.warn("prep", j.nombre, e); await sleep(3000); }
+      else { console.warn("prep", j.nombre, e); j.prepErr=(j.prepErr||0)+1; if(j.prepErr>=2) j.prep="error"; colSave(); await sleep(3000); }
     }
+    finally{ prep.current=null; renderQueue(); }
   }
-  prep.running=false;
+  prep.running=false; prep.current=null; renderQueue();
   if(!prepTodo().length) lsSet("ml_prep_activo", false);
   prepPaint(prep.stop? "En pausa." : undefined); loadLibrary();
 }
@@ -1691,7 +1824,7 @@ function hookDict(){ if(hfHooked||!dict) return; hfHooked=true;
   dict.onFinal(({text})=>{ hfListener&&hfListener.final(text); });
   dict.onState(({state:s})=>{ if(s!=="listening" && hfListener) hfListener.idle(); }); }
 function sectionTexts(){
-  return [...document.querySelectorAll("#tExp > .sec")].map(s=>{ const t=s.querySelector("h3").textContent.trim(); const c=s.cloneNode(true); c.querySelectorAll("h3, svg, button, .chips, .note").forEach(x=>x.remove()); return {title:t, text:c.innerText.replace(/\s+\n/g,"\n").trim(), el:s}; }).filter(x=>x.text && x.title!=="Fuentes");
+  return [...document.querySelectorAll("#tExp > .sec")].map(s=>{ const t=s.querySelector("h3").textContent.trim(); const b=s.querySelector(".secbody"); const c=(b||s).cloneNode(true); c.querySelectorAll("h3, svg, button, .chips, .note, .sectools").forEach(x=>x.remove()); return {title:t, text:c.textContent.replace(/\s+/g," ").trim(), el:s}; }).filter(x=>x.text && x.title!=="Fuentes");
 }
 async function handsFree(g){
   if(!tts){ toast("La voz no está disponible en este móvil"); return; }
@@ -1708,7 +1841,7 @@ async function handsFree(g){
   c.append(el("p","note", dict? "Al acabar cada parte di «siguiente», «repite», «anterior» o «para». Si dices otra cosa, la tomo como una duda." : "Usa los botones para avanzar."));
   async function say(t){ try{ await tts.speak(t.slice(0,1900),{language:"es"}); }catch(e){} }
   while(on && i>=0 && i<secs.length){
-    const s=secs[i]; ttl.textContent=s.title; st.textContent="Leyendo…"; s.el.scrollIntoView({block:"start"}); cmd=null;
+    const s=secs[i]; ttl.textContent=s.title; st.textContent="Leyendo…"; s.el.open=true; s.el.scrollIntoView({block:"start"}); cmd=null;
     await say(s.title+". "+s.text);
     if(!cmd && dict){ st.textContent="Te escucho…"; const heard=norm(await listenOnce(7000));
       if(/^(siguiente|sigue|vale|continua|adelante|ok)/.test(heard)) cmd="sig";
@@ -1984,6 +2117,18 @@ function pickStarter(mt, grid){
   const ok=el("button","btn primary block","Vamos"); ok.onclick=()=>m.remove(); c.append(ok);
 }
 
+/* ---------- temas ---------- */
+const TEMAS=[
+  {id:"papel",  nombre:"Papel",  tinta:"oklch(20% 0.014 255)", sw:["oklch(97% 0.012 95)","oklch(87% 0.175 96)","oklch(50% 0.17 250)","oklch(70% 0.2 22)"]},
+  {id:"tapete", nombre:"Tapete", tinta:"oklch(22% 0.03 165)", sw:["oklch(93.5% 0.035 150)","oklch(87% 0.175 96)","oklch(46% 0.11 190)","oklch(70% 0.2 22)"]},
+  {id:"oceano", nombre:"Océano", tinta:"oklch(23% 0.035 255)", sw:["oklch(95.5% 0.018 230)","oklch(82% 0.12 195)","oklch(47% 0.17 262)","oklch(70% 0.2 22)"]},
+  {id:"cerezo", nombre:"Cerezo", tinta:"oklch(25% 0.035 345)", sw:["oklch(96% 0.016 15)","oklch(83% 0.1 5)","oklch(47% 0.16 305)","oklch(68% 0.19 30)"]},
+  {id:"kraft",  nombre:"Cartón", tinta:"oklch(22% 0.03 50)", sw:["oklch(86% 0.045 72)","oklch(72% 0.16 45)","oklch(42% 0.12 250)","oklch(82% 0.15 152)"]},
+  {id:"noche",  nombre:"Noche",  tinta:"oklch(95% 0.008 95)", sw:["oklch(19% 0.015 255)","oklch(87% 0.175 96)","oklch(72% 0.13 250)","oklch(70% 0.2 22)"]},
+  {id:"arcade", nombre:"Arcade", tinta:"oklch(96% 0.02 320)", sw:["oklch(17% 0.04 300)","oklch(74% 0.22 345)","oklch(80% 0.14 200)","oklch(84% 0.17 95)"]}
+];
+function aplicarTema(id){ document.documentElement.dataset.theme = id||"papel"; const m=document.querySelector('meta[name="theme-color"]'); const t=TEMAS.find(x=>x.id===id)||TEMAS[0]; if(m) m.setAttribute("content", t.sw[0]); }
+
 /* ---------- ajustes ---------- */
 function openSettings(first){
   if(document.querySelector("#ajustesModal")) return;
@@ -2005,6 +2150,13 @@ function openSettings(first){
     catch(e){ st.textContent=(e&&e.message)||"No he podido comprobar la clave."; }
     save.disabled=false; };
   row.append(close, el("span","spacer"), save); c.append(row);
+  // tema de color
+  const tm=el("div","stack"); tm.style.borderTop="2px solid var(--line)"; tm.style.paddingTop="12px";
+  tm.append(el("b",null,"Tema de color"));
+  const grid=el("div","themes"); tm.append(grid);
+  TEMAS.forEach(t=>{ const b=el("button","themebtn"); b.dataset.tema=t.id; b.style.background=t.sw[0]; b.style.color=t.tinta; const sw=el("span","sw"); t.sw.slice(1).forEach(col=>{ const i=el("i"); i.style.background=col; sw.append(i); }); b.append(sw, el("span",null,t.nombre)); b.setAttribute("aria-pressed", (MLAjustes.get().tema||"papel")===t.id);
+    b.onclick=()=>{ MLAjustes.set({tema:t.id}); aplicarTema(t.id); grid.querySelectorAll(".themebtn").forEach(x=>x.setAttribute("aria-pressed", x===b)); }; grid.append(b); });
+  c.append(tm);
   // plan de Gemini
   const gp=el("div","stack"); gp.style.borderTop="2px solid var(--line)"; gp.style.paddingTop="12px";
   gp.append(el("b",null,"Plan de Gemini"), el("p","note","Si activas la facturación de tu clave de Gemini en Google AI Studio (aistudio.google.com, apartado de facturación), marca «De pago»: la colección se prepara mucho más rápido y puedes usar el modelo más listo. La suscripción de la app Gemini no cuenta: es la facturación de la clave."));

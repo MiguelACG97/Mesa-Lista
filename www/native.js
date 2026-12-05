@@ -12,6 +12,7 @@ const CFG_KEY = "ml_ajustes";
 function cfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); }catch(e){ return {}; } }
 function setCfg(o){ const c=Object.assign(cfg(),o); try{ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }catch(e){} return c; }
 window.MLAjustes = { get:cfg, set:setCfg };
+document.documentElement.dataset.theme = cfg().tema || "papel";
 
 /* ---------------- Gemini ---------------- */
 const API = "https://generativelanguage.googleapis.com/v1beta";
@@ -43,6 +44,12 @@ async function testKey(key){
   return model;
 }
 window.MLGemini = { testKey, listModels };
+/* llamadas a Gemini de hoy, para vigilar el saldo */
+window.MLUso = {
+  _k(){ const d=new Date(); return "ml_uso_"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); },
+  hoy(){ try{ return JSON.parse(localStorage.getItem(this._k())||'{"busquedas":0,"llamadas":0}'); }catch(e){ return {busquedas:0,llamadas:0}; } },
+  sumar(busqueda){ const u=this.hoy(); if(busqueda) u.busquedas++; else u.llamadas++; try{ localStorage.setItem(this._k(), JSON.stringify(u)); }catch(e){} }
+};
 
 function pickPro(list){
   const names=list.map(m=>m.name.replace(/^models\//,"")).filter(n=>/pro/.test(n) && /gemini/.test(n) && !/(image|tts|live|audio|embed|vision)/.test(n));
@@ -85,6 +92,7 @@ async function gemini({contents, json=false, search=false, system, heavy=false})
     throw err("bad_request","Modelo no disponible");
   }
   if(!r.ok) throw err("unavailable","Gemini no responde ("+lastStatus+"). Inténtalo de nuevo.");
+  MLUso.sumar(search);
   const j = await r.json();
   const cand = (j.candidates||[])[0];
   if(!cand) throw err("blocked","Gemini no ha devuelto respuesta.");
@@ -349,7 +357,25 @@ async function bggSearch(name){
   const exact = items.find(i=>n(i.name)===n(name));
   return (exact||items[0]||{}).objectid || null;
 }
-window.MLBgg = { collection: bggCollection, item: bggItem, search: bggSearch };
+async function bggDetails(id){
+  const clean=s=>String(s||"").replace(/<[^>]+>/g," ").replace(/&#10;/g,"\n").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#039;|&#39;/g,"'").replace(/&mdash;/g,"—").replace(/&ndash;/g,"-").replace(/&[a-z]+;/g," ").replace(/[ \t]+/g," ").trim();
+  if(bggToken()){
+    try{ const d=await xmlGet("thing?id="+encodeURIComponent(id)+"&stats=1"); const it=d.querySelector("items > item");
+      if(it){ const v=s=>{ const e=it.querySelector(s); return e? (e.getAttribute("value")||e.textContent||"").trim() : ""; };
+        const links=t=>[...it.querySelectorAll('link[type="'+t+'"]')].map(l=>l.getAttribute("value")).slice(0,12);
+        return { desc:clean(v("description")).slice(0,4000), cats:links("boardgamecategory"), mecs:links("boardgamemechanic"), dis:links("boardgamedesigner").slice(0,3),
+          minJ:Number(v("minplayers"))||null, maxJ:Number(v("maxplayers"))||null, minT:Number(v("minplaytime"))||null, maxT:Number(v("maxplaytime"))||null, edad:Number(v("minage"))||null, anio:Number(v("yearpublished"))||null,
+          nota:Number(v("statistics ratings average"))||null, peso:Number(v("statistics ratings averageweight"))||null }; } }catch(e){ if(e.code==="bgg_token") throw e; }
+  }
+  const x=await httpGet("https://api.geekdo.com/api/geekitems?objectid="+encodeURIComponent(id)+"&objecttype=thing","application/json");
+  const it=JSON.parse(x.text).item||{}; const L=it.links||{}; const names=k=>(L[k]||[]).map(o=>o.name).filter(Boolean);
+  const out={ desc:clean(it.description).slice(0,4000), cats:names("boardgamecategory").slice(0,12), mecs:names("boardgamemechanic").slice(0,12), dis:names("boardgamedesigner").slice(0,3),
+    minJ:Number(it.minplayers)||null, maxJ:Number(it.maxplayers)||null, minT:Number(it.minplaytime)||null, maxT:Number(it.maxplaytime)||null, edad:Number(it.minage)||null, anio:Number(it.yearpublished)||null, nota:null, peso:null };
+  try{ const y=await httpGet("https://api.geekdo.com/api/dynamicinfo?objectid="+encodeURIComponent(id)+"&objecttype=thing","application/json");
+    const s=((JSON.parse(y.text).item||{}).stats)||{}; out.nota=Number(s.average)||null; out.peso=Number(s.avgweight)||null; }catch(e){}
+  return out;
+}
+window.MLBgg = { collection: bggCollection, item: bggItem, search: bggSearch, details: bggDetails };
 
 /* ---------------- enlaces externos y compartir ---------------- */
 document.addEventListener("click", e=>{
