@@ -31,6 +31,15 @@ jobs:
           $SDKM "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
           ls $ANDROID_HOME/build-tools $ANDROID_HOME/platforms
 
+      - name: Caché de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-
+
       - name: Instalar dependencias
         run: npm ci
 
@@ -49,7 +58,13 @@ jobs:
 
       - name: Compilar
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: |
+          for i in 1 2 3 4; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Fallo al compilar (intento $i). Si es Maven Central limitando (429), espero y reintento."
+            sleep $((i*45))
+          done
+          exit 1
 
       - name: Firmar
         run: |
