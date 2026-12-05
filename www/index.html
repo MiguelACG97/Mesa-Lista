@@ -1101,7 +1101,7 @@ function renderChuleta(){
   if(c.puntos.length){ card.append(el("h4",null,"Puntos"), list(c.puntos)); }
   if(c.recuerda.length){ card.append(el("h4",null,"Que no se te olvide"), list(c.recuerda)); }
   box.append(card);
-  const row=el("div","row"); const pdf=el("button","btn primary","Descargar en PDF"); pdf.onclick=()=>chuletaPdf(pdf); const b=el("button","btn teal","Compartir como texto"); b.onclick=async()=>{ if(!(await MLShare(str(g.titulo),chuletaText()))) copy(chuletaText()); }; row.append(pdf, b);
+  const row=el("div","row"); const pdf=el("button","btn primary","Descargar en PDF"); pdf.onclick=()=>chuletaPdf(pdf); const cartas=el("button","btn","Cartas para enfundar"); cartas.onclick=()=>cartasDialog(g); const b=el("button","btn teal","Compartir como texto"); b.onclick=async()=>{ if(!(await MLShare(str(g.titulo),chuletaText()))) copy(chuletaText()); }; row.append(pdf, cartas, b);
   box.append(row, el("p","note","Imprímela en A4 y guárdala dentro de la caja, o déjala abierta en el móvil en el centro de la mesa."));
 }
 
@@ -2504,6 +2504,176 @@ async function chuletaPdf(btn){
     await MLShareFile(fileName("Chuleta "+str(g.titulo),"pdf"), doc.output("blob"), "Chuleta de "+str(g.titulo));
   }catch(e){ console.error(e); toast("No pude crear el PDF"); }
   btn.disabled=false; btn.textContent=prev;
+}
+
+/* ---------- cartas de ayuda para enfundar ---------- */
+const TAMS=[{id:"juego",nombre:"Como las cartas del juego"},{id:"std",nombre:"Estándar, 63 × 88 mm",w:63.5,h:88,funda:"66 × 91 mm"},{id:"mini",nombre:"Mini, 44 × 68 mm",w:44,h:68,funda:"45 × 68 mm"},{id:"grande",nombre:"Grande, 70 × 120 mm",w:70,h:120,funda:"73 × 122 mm"}];
+const ESTILOS={
+  clasico:{fuente:"times", borde:"doble", osc:[62,44,30], claro:[247,240,226], acento:[150,92,38]},
+  fantasia:{fuente:"times", borde:"doble", osc:[44,38,78], claro:[244,239,228], acento:[160,112,34]},
+  historico:{fuente:"times", borde:"doble", osc:[78,52,32], claro:[243,234,214], acento:[140,40,32]},
+  aventura:{fuente:"helvetica", borde:"grueso", osc:[30,70,60], claro:[244,240,226], acento:[200,110,30]},
+  ciencia:{fuente:"helvetica", borde:"fino", osc:[16,40,70], claro:[236,243,248], acento:[0,140,170]},
+  moderno:{fuente:"helvetica", borde:"fino", osc:[34,38,46], claro:[246,246,242], acento:[220,80,60]},
+  infantil:{fuente:"helvetica", borde:"redondo", osc:[40,90,160], claro:[255,248,230], acento:[240,120,40]},
+  terror:{fuente:"times", borde:"grueso", osc:[24,20,22], claro:[226,220,210], acento:[150,20,24], invertir:true}
+};
+async function tamCartasJuego(nombre){
+  const key="cartas-tam/"+slug(nombre);
+  try{ const c=await MLKV.get(key); if(c&&c.ancho) return c; }catch(e){}
+  if(!sample) return null;
+  try{
+    const r=await sample.search("Busca el tamaño en milímetros de las cartas del juego de mesa «"+nombre+"» (el que usa la comunidad para elegir fundas, por ejemplo en BoardGameGeek o en tiendas de fundas). Si tiene varios tamaños, da el de las cartas principales. Responde SOLO con JSON: {\"ancho\":63.5,\"alto\":88,\"funda\":\"66 × 91 mm\"}");
+    const t=r.text||""; const o=JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}")+1));
+    let w=Number(o.ancho), h=Number(o.alto); if(w>h) [w,h]=[h,w];
+    if(!(w>=30 && w<=100 && h>=40 && h<=150)) return null;
+    const out={ancho:w, alto:h, funda:str(o.funda)};
+    try{ await MLKV.set(key, out); }catch(e){}
+    return out;
+  }catch(e){ return null; }
+}
+async function contenidoCarta(g, n, w, h){
+  const key=n+"_"+Math.round(w)+"x"+Math.round(h);
+  g.cartas=g.cartas||{}; if(g.cartas[key]) return g.cartas[key];
+  if(!sample) throw Object.assign(new Error("sin IA"),{code:"offline"});
+  if(!g._fuenteTexto){ const off=await findRules(str(g.titulo)).catch(()=>null); if(off&&off.texto) g._fuenteTexto=String(off.texto); }
+  const pal=Math.max(35, Math.round(w*h/52));
+  const prompt="Haz una CARTA DE AYUDA (player aid) de «"+str(g.titulo)+"» para una partida de "+n+" jugadores. Se imprime del tamaño de una carta ("+Math.round(w)+" × "+Math.round(h)+" mm) y se enfunda, así que el texto es MUY corto: máximo "+pal+" palabras por cara contando los títulos. Español de España, estilo telegráfico, sin markdown, sin emojis.\n"+
+    "- anverso: el turno y las acciones posibles, en orden.\n- reverso: cuándo acaba, cómo se puntúa y lo que más se olvida.\n- Pon los datos que cambian con "+n+" jugadores.\n- De 2 a 4 bloques por cara, cada uno con 1 a 5 líneas.\n"+
+    "- estilo: el tema visual del juego, uno de clasico, fantasia, aventura, ciencia, moderno, infantil, terror o historico.\n- lema: frase muy corta (máximo 6 palabras) con el tono temático del juego, sin comillas.\n\n"+
+    (arr(g.casa).length? "REGLAS DE LA CASA (mandan):\n"+arr(g.casa).join("\n")+"\n\n" : "")+
+    "REGLAS:\n"+(g._fuenteTexto? g._fuenteTexto.slice(0,35000) : "")+"\n\nEXPLICACIÓN:\n"+JSON.stringify({turno:g.turno,acciones:g.acciones,fin:g.fin_partida,puntuacion:g.puntuacion,chuleta:g.chuleta,olvidadas:g.reglas_olvidadas,variantes:g.variantes}).slice(0,15000)+
+    "\n\nResponde SOLO JSON: {\"estilo\":\"\",\"lema\":\"\",\"anverso\":{\"titulo\":\"\",\"bloques\":[{\"titulo\":\"\",\"lineas\":[\"\"]}]},\"reverso\":{\"titulo\":\"\",\"bloques\":[{\"titulo\":\"\",\"lineas\":[\"\"]}]}}";
+  const r=await sample.json(prompt,{modelTier:"default"});
+  const cara=c=>({titulo:str(c&&c.titulo), bloques:arr(c&&c.bloques).filter(b=>b&&arr(b.lineas).length).slice(0,5).map(b=>({titulo:str(b.titulo), lineas:arr(b.lineas).map(str).filter(Boolean).slice(0,7)}))});
+  const out={estilo:ESTILOS[r.estilo]? r.estilo : "moderno", lema:str(r.lema).slice(0,60), anverso:cara(r.anverso), reverso:cara(r.reverso)};
+  if(!out.anverso.bloques.length) throw new Error("carta vacía");
+  g.cartas[key]=out; persistGame(g); return out;
+}
+function lum(c){ const f=v=>{ v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]); }
+function contraste(a,b){ const x=lum(a), y=lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+function mezcla(a,b,t){ return a.map((v,i)=>Math.round(v*(1-t)+b[i]*t)); }
+async function paletaDe(dataUrl, base){
+  const pal={osc:base.osc, claro:base.claro, acento:base.acento};
+  if(!dataUrl) return pal;
+  const im=await loadImg(dataUrl); if(!im) return pal;
+  try{
+    const cv=document.createElement("canvas"); cv.width=48; cv.height=48; const x=cv.getContext("2d"); x.drawImage(im,0,0,48,48);
+    const d=x.getImageData(0,0,48,48).data; const cubos=new Map();
+    for(let i=0;i<d.length;i+=4){ const k=(d[i]>>4)+","+(d[i+1]>>4)+","+(d[i+2]>>4); const c=cubos.get(k)||{n:0,r:0,g:0,b:0}; c.n++; c.r+=d[i]; c.g+=d[i+1]; c.b+=d[i+2]; cubos.set(k,c); }
+    const cols=[...cubos.values()].map(c=>({n:c.n, c:[Math.round(c.r/c.n),Math.round(c.g/c.n),Math.round(c.b/c.n)]})).sort((a,b)=>b.n-a.n);
+    const sat=c=>{ const mx=Math.max(...c), mn=Math.min(...c); return mx? (mx-mn)/mx : 0; };
+    const oscuro=cols.find(o=>lum(o.c)<0.12 && o.n>8) || cols.find(o=>lum(o.c)<0.22);
+    if(oscuro) pal.osc=oscuro.c;
+    const vivo=cols.filter(o=>sat(o.c)>0.45 && lum(o.c)>0.08 && lum(o.c)<0.6 && o.n>4).sort((a,b)=>b.n*sat(b.c)-a.n*sat(a.c))[0];
+    if(vivo) pal.acento=vivo.c;
+    pal.claro=mezcla(base.claro, vivo? vivo.c : pal.osc, 0.06);
+    if(contraste(pal.acento, pal.claro)<3) pal.acento=mezcla(pal.acento,[0,0,0],0.35);
+  }catch(e){}
+  return pal;
+}
+function dibujarCarta(doc, x, y, w, h, c, ctx, frontal){
+  const E=ESTILOS[ctx.c.estilo]||ESTILOS.moderno, P=ctx.pal, inv=!!E.invertir;
+  const fondo= inv? mezcla(P.osc,[0,0,0],0.2) : P.claro, tinta= inv? P.claro : [28,28,30], banda= inv? P.acento : P.osc;
+  const tBanda= contraste([255,255,255],banda)>=4.5? [255,255,255] : [20,20,20];
+  let acc=P.acento; if(contraste(acc,fondo)<3) acc= inv? mezcla(acc,[255,255,255],0.4) : mezcla(acc,[0,0,0],0.4);
+  const R= E.borde==="redondo"? 4 : 3;
+  doc.setFillColor(...fondo); doc.roundedRect(x,y,w,h,R,R,"F");
+  // borde temático
+  doc.setDrawColor(...banda);
+  if(E.borde==="doble"){ doc.setLineWidth(0.5); doc.roundedRect(x+1.4,y+1.4,w-2.8,h-2.8,2,2,"S"); doc.setLineWidth(0.2); doc.roundedRect(x+2.2,y+2.2,w-4.4,h-4.4,1.5,1.5,"S");
+    doc.setFillColor(...acc); [[x+2.2,y+2.2],[x+w-2.2,y+2.2],[x+2.2,y+h-2.2],[x+w-2.2,y+h-2.2]].forEach(([cx,cy])=>{ doc.lines([[0.9,0.9],[-0.9,0.9],[-0.9,-0.9],[0.9,-0.9]], cx, cy-0.9, [1,1], "F", true); }); }
+  else if(E.borde==="grueso"){ doc.setLineWidth(1.3); doc.roundedRect(x+1.2,y+1.2,w-2.4,h-2.4,2,2,"S"); doc.setFillColor(...acc); [[x+1.2,y+1.2],[x+w-3.2,y+1.2],[x+1.2,y+h-3.2],[x+w-3.2,y+h-3.2]].forEach(([cx,cy])=>doc.rect(cx,cy,2,2,"F")); }
+  else if(E.borde==="redondo"){ doc.setDrawColor(...acc); doc.setLineWidth(1); doc.roundedRect(x+1.5,y+1.5,w-3,h-3,3.2,3.2,"S"); }
+  else { doc.setLineWidth(0.35); doc.roundedRect(x+1.6,y+1.6,w-3.2,h-3.2,2,2,"S"); }
+  // cabecera
+  const pad=3.6, hb=Math.max(8.5, h*0.12), yb=y+pad, xb=x+pad, wb=w-2*pad;
+  doc.setFillColor(...banda); doc.roundedRect(xb,yb,wb,hb,1.6,1.6,"F");
+  let tx=xb+2;
+  if(frontal && ctx.portada){ const s=hb-2; try{ doc.addImage(ctx.portada, ctx.portadaFmt, xb+1, yb+1, s, s); tx=xb+s+2.4; }catch(e){} }
+  const titulo=pdfSafe(c.titulo||str(ctx.g.titulo)); doc.setTextColor(...tBanda); doc.setFont(E.fuente,"bold");
+  let ft=Math.min(11, hb*1.55); doc.setFontSize(ft); while(ft>5.5 && doc.getTextWidth(titulo)>xb+wb-1.5-tx){ ft-=0.3; doc.setFontSize(ft); }
+  const tl=doc.splitTextToSize(titulo, xb+wb-1.5-tx).slice(0,2); const lh=ft*0.3528*1.1;
+  doc.text(tl, tx, yb+hb/2-(tl.length-1)*lh/2+ft*0.3528*0.35);
+  // subtítulo
+  let yy=yb+hb+3.2; doc.setTextColor(...acc); doc.setFont(E.fuente,"italic"); doc.setFontSize(6.2);
+  const sub=pdfSafe(frontal? (ctx.n+" jugadores"+(ctx.c.lema? ". "+ctx.c.lema : "")) : (ctx.c.lema||"Fin de la partida y puntos"));
+  const subL=doc.splitTextToSize(sub, wb).slice(0,2); doc.text(subL, xb, yy); yy+=(subL.length-1)*2.6+1.8;
+  // cuerpo con ajuste de tamaño
+  const x0=xb, wtxt=wb, ymax=y+h-pad-1.5;
+  function medir(f){ let hgt=0; const lh=f*0.3528*1.18; doc.setFontSize(f);
+    c.bloques.forEach(b=>{ hgt+=lh*1.05+0.6; b.lineas.forEach(l=>{ doc.setFont(E.fuente,"normal"); hgt+=doc.splitTextToSize(pdfSafe(l), wtxt-2.2).length*lh; }); hgt+=0.9; }); return hgt; }
+  let f=Math.min(10, w/5.2); while(f>4.6 && medir(f)>ymax-yy) f-=0.2;
+  const lhh=f*0.3528*1.18;
+  c.bloques.forEach(b=>{
+    yy+=lhh*0.9; doc.setFont(E.fuente,"bold"); doc.setFontSize(f+0.6); doc.setTextColor(...acc); doc.text(doc.splitTextToSize(pdfSafe(b.titulo), wtxt)[0]||"", x0, yy); yy+=0.6;
+    doc.setFont(E.fuente,"normal"); doc.setFontSize(f); doc.setTextColor(...tinta);
+    b.lineas.forEach(l=>{ const ls=doc.splitTextToSize(pdfSafe(l), wtxt-2.2); ls.forEach((t,k)=>{ yy+=lhh; if(yy<=ymax+0.5){ if(k===0){ doc.setFillColor(...acc); doc.circle(x0+0.6, yy-f*0.3528*0.32, 0.38, "F"); } doc.text(t, x0+2.2, yy); } }); });
+    yy+=0.9;
+  });
+}
+function marcasCorte(doc, x, y, w, h){ doc.setDrawColor(150,150,150); doc.setLineWidth(0.15); const m=3, g=1;
+  [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([cx,cy],i)=>{ const sx=i%2? 1 : -1, sy=i<2? -1 : 1; doc.line(cx+sx*g, cy, cx+sx*(g+m), cy); doc.line(cx, cy+sy*g, cx, cy+sy*(g+m)); }); }
+async function crearPdfCartas(g, opt, onMsg){
+  const { jsPDF } = window.jspdf;
+  let w=opt.w, h=opt.h;
+  onMsg("Escribiendo las cartas para "+opt.n+" jugadores…");
+  const c=await contenidoCarta(g, opt.n, w, h);
+  onMsg("Poniéndoles el tema del juego…");
+  const cj=findGame(str(g.titulo)); let portada=null, fmt="JPEG";
+  if(cj && hasImg(cj)){ portada=await MLImg.dataUrl(cj.img); if(portada && /image\/png/.test(portada)) fmt="PNG"; if(portada && /image\/webp/.test(portada)){ const im=await loadImg(portada); if(im){ const cv=document.createElement("canvas"); cv.width=im.width; cv.height=im.height; cv.getContext("2d").drawImage(im,0,0); portada=cv.toDataURL("image/jpeg",0.9); fmt="JPEG"; } } }
+  const E=ESTILOS[c.estilo]||ESTILOS.moderno;
+  const ctx={g, n:opt.n, c, pal:await paletaDe(portada, E), portada, portadaFmt:fmt};
+  const doc=new jsPDF({unit:"mm", format:"a4"}); const PW=210, PH=297, M=10, gap=6;
+  const iw= opt.modo==="doblar"? 2*w : w;
+  const cols=Math.max(1, Math.floor((PW-2*M+gap)/(iw+gap))), rows=Math.max(1, Math.floor((PH-2*M-8+gap)/(h+gap))), porPag=cols*rows;
+  const ox=(PW-(cols*iw+(cols-1)*gap))/2, oy=M+6;
+  const copias=opt.n; const paginas=Math.ceil(copias/porPag);
+  const pos=k=>({x:ox+(k%cols)*(iw+gap), y:oy+Math.floor(k/cols)*(h+gap)});
+  function cabecera(t){ doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(110,110,110); doc.text(pdfSafe(t), M, M); }
+  const nota="Imprime al 100 % (tamaño real, sin ajustar a la página). Carta "+String(Math.round(w*10)/10).replace(".",",")+" × "+String(Math.round(h*10)/10).replace(".",",")+" mm"+(opt.funda? ", funda "+opt.funda : "")+".";
+  for(let p=0;p<paginas;p++){
+    if(p) doc.addPage();
+    const ks=[]; for(let k=0;k<porPag && p*porPag+k<copias;k++) ks.push(k);
+    if(opt.modo==="doblar"){
+      cabecera(nota+" Recorta por las marcas y dobla por la línea discontinua.");
+      ks.forEach(k=>{ const {x,y}=pos(k); dibujarCarta(doc,x,y,w,h,c.anverso,ctx,true); dibujarCarta(doc,x+w,y,w,h,c.reverso,ctx,false);
+        marcasCorte(doc,x,y,2*w,h); doc.setDrawColor(150,150,150); doc.setLineWidth(0.2); doc.setLineDashPattern([1,1],0); doc.line(x+w,y-4,x+w,y-1); doc.line(x+w,y+h+1,x+w,y+h+4); doc.setLineDashPattern([],0); });
+    } else {
+      cabecera(nota+" Página "+(2*p+1)+": caras delanteras.");
+      ks.forEach(k=>{ const {x,y}=pos(k); dibujarCarta(doc,x,y,w,h,c.anverso,ctx,true); marcasCorte(doc,x,y,w,h); });
+      doc.addPage(); cabecera("Página "+(2*p+2)+": caras traseras. Imprime a doble cara, girando por el borde largo.");
+      ks.forEach(k=>{ const {x,y}=pos(k); const xb=PW-x-w; dibujarCarta(doc,xb,y,w,h,c.reverso,ctx,false); marcasCorte(doc,xb,y,w,h); });
+    }
+  }
+  return {blob:doc.output("blob"), contenido:c};
+}
+async function cartasDialog(g){
+  if(!window.jspdf){ toast("Las cartas solo se crean en la app del móvil"); return; }
+  const {m,c}=modal(); c.append(el("h2",null,"Cartas de ayuda para enfundar"), el("p","note","Una carta por jugador, del tamaño de una carta y con el tema de "+str(g.titulo)+". Por delante el turno; por detrás el final y los puntos."));
+  const r=gameRange(str(g.titulo)); const m0=String(g.jugadores||"").match(/\d+/g)||[];
+  const mn=r.known? r.min : (+m0[0]||2), mx=r.known? r.max : (+m0[m0.length-1]||Math.max(mn,6));
+  let n=Math.min(Math.max(Number(lsGet("ml_guia_n_"+slug(str(g.titulo))))||Math.min(Math.max(4,mn),mx), mn), mx), tam="juego", modo=lsGet("ml_cartas_modo")||"doblar";
+  const grupo=(titulo, items, sel, on)=>{ const w=el("div","stack"); w.append(el("b",null,titulo)); const ch=el("div","chips"); items.forEach(([id,txt])=>{ const b=el("button","chip",txt); b.type="button"; b.setAttribute("aria-pressed", id===sel()); b.onclick=()=>{ on(id); ch.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===b)); }; ch.append(b); }); w.append(ch); return w; };
+  const js=[]; for(let k=mn;k<=mx;k++) js.push([k,String(k)]);
+  c.append(grupo("Jugadores", js, ()=>n, v=>n=v));
+  c.append(grupo("Tamaño", TAMS.map(t=>[t.id,t.nombre]), ()=>tam, v=>tam=v));
+  c.append(grupo("Impresión", [["doblar","Para doblar (una cara)"],["doble","A doble cara"]], ()=>modo, v=>{ modo=v; lsSet("ml_cartas_modo",v); }));
+  const st=el("p","note"); st.setAttribute("role","status"); const prev=el("div","cartaprev"); const go=el("button","btn primary block","Crear las cartas"); const acts=el("div","row hidden");
+  c.append(go, st, prev, acts);
+  let ultimo=null;
+  go.onclick=async()=>{ go.disabled=true; prev.textContent=""; acts.classList.add("hidden");
+    try{
+      let t=TAMS.find(x=>x.id===tam), w=t.w, h=t.h, funda=t.funda;
+      if(tam==="juego"){ st.textContent="Buscando el tamaño de las cartas de "+str(g.titulo)+"…"; const tj=await tamCartasJuego(str(g.titulo));
+        if(tj){ w=tj.ancho; h=tj.alto; funda=tj.funda; } else { w=63.5; h=88; funda="66 × 91 mm"; toast("No encontré su tamaño: uso el estándar"); } }
+      const res=await crearPdfCartas(g, {n, w, h, funda, modo}, t=>st.textContent=t);
+      ultimo=res; st.textContent="Listas: "+n+" cartas de "+String(Math.round(w*10)/10).replace(".",",")+" × "+String(Math.round(h*10)/10).replace(".",",")+" mm"+(funda? ", para funda de "+funda : "")+". Imprímelas al 100 %, sin ajustar a la página.";
+      try{ const lib=await pdfLib(); const pdf=await lib.getDocument({data:new Uint8Array(await res.blob.arrayBuffer())}).promise; const pg=await pdf.getPage(1); const vp=pg.getViewport({scale:1.6}); const cv=document.createElement("canvas"); cv.width=vp.width; cv.height=vp.height; await pg.render({canvasContext:cv.getContext("2d"), viewport:vp}).promise; cv.setAttribute("role","img"); cv.setAttribute("aria-label","Vista previa de la primera página"); prev.append(cv); }catch(e){ console.warn(e); }
+      acts.textContent=""; const sh=el("button","btn primary","Guardar o compartir el PDF"); sh.onclick=()=>MLShareFile(fileName("Cartas "+str(g.titulo),"pdf"), ultimo.blob, "Cartas de ayuda de "+str(g.titulo));
+      acts.append(sh); acts.classList.remove("hidden"); go.textContent="Crear otra vez";
+    }catch(e){ console.error(e); st.textContent= e&&e.code==="offline"? "Sin conexión: la primera vez necesito internet para escribir las cartas." : "No he podido crearlas. Inténtalo otra vez."; }
+    go.disabled=false; };
 }
 
 /* ---------- hoja de puntos como imagen ---------- */

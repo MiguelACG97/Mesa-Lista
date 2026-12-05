@@ -406,6 +406,22 @@ window.MLShareFile = async function(name, blob, title){
   return true;
 };
 
+/* imagen remota como dataURL (para dibujar portadas en PDF sin «contaminar» el canvas) */
+window.MLImg = {
+  async dataUrl(url){
+    if(!url) return null;
+    try{
+      if(P.CapacitorHttp){
+        const r = await P.CapacitorHttp.get({url, responseType:"blob", headers:{"User-Agent":"MesaLista/1.0"}});
+        if(r.status===200 && r.data){ const ct=(r.headers&&(r.headers["Content-Type"]||r.headers["content-type"]))||"image/jpeg"; return "data:"+ct.split(";")[0]+";base64,"+String(r.data).replace(/\s+/g,""); }
+        return null;
+      }
+      const res = await fetch(url, {mode:"cors"}); if(!res.ok) return null;
+      const b = await res.blob(); return await new Promise(ok=>{ const fr=new FileReader(); fr.onload=()=>ok(fr.result); fr.onerror=()=>ok(null); fr.readAsDataURL(b); });
+    }catch(e){ return null; }
+  }
+};
+
 /* avisos de versión nueva (GitHub Releases) */
 window.MLUpdate = {
   url: "https://github.com/MiguelACG97/Mesa-Lista/releases/latest/download/MesaLista.apk",

@@ -540,3 +540,6 @@ body.noscroll { overflow: hidden; }
 .stepper .btn { min-width: 48px; min-height: 44px; font-variant-numeric: tabular-nums; }
 .cell.bump { outline: 2px solid var(--color-accent-2); outline-offset: -2px; }
 .bar.prep.gprog { margin: 0 var(--space-md); }
+
+/* cartas de ayuda */
+.cartaprev canvas { width: 100%; height: auto; border-radius: var(--radius-card); background: var(--color-card); filter: var(--shadow-paper); }
