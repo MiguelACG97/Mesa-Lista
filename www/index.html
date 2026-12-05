@@ -38,6 +38,13 @@
         <button class="btn small" id="btnExportCol">Copiar lista</button>
       </div>
     </section>
+    <section class="card stack" id="prepCard">
+      <h3>Explicaciones al instante</h3>
+      <p class="note">Busco el reglamento oficial de cada juego de tu colección y dejo preparada su explicación rápida. Así, al hacer la foto a una caja que ya tienes, se abre al momento. Deja la app abierta mientras trabaja; si la cierras, sigo la próxima vez.</p>
+      <div class="bar prep" aria-hidden="true"><div id="prepBar"></div></div>
+      <p id="prepState" class="note" role="status"></p>
+      <button class="btn primary" id="btnPrep">Preparar mi colección</button>
+    </section>
     <section class="card stack" id="pickCard">
       <h3>¿A qué jugamos hoy?</h3>
       <div class="grid2">
@@ -470,6 +477,13 @@ async function generate(){
       $("#loadTitle").textContent="Es «"+id.nombre+"». Preparando la explicación…";
       if(id.texto_caja) notesBox=id.texto_caja;
     }
+    if((boxMode || state.src==="nombre") && gameName && !$("#players").value && !$("#notes").value.trim()){
+      const cj=findGame(gameName);
+      if(cj && cj.explicadoId){
+        const raw=await loadExplanationRaw(cj.explicadoId);
+        try{ const sg=raw? JSON.parse(raw):null; if(sg && (sg._meta||{}).estilo===state.style){ state.game=sg; state.docId=cj.explicadoId; state.chat=[]; renderResult(); show("#vRes"); stopLoadingMsgs(); return; } }catch(e){}
+      }
+    }
     if((boxMode || state.src==="nombre") && gameName){
       let off=await findRules(gameName);
       if(!off){ $("#loadTitle").textContent="Buscando el reglamento oficial de «"+gameName+"»…"; $("#loadMsg").textContent="Mirando la web de la editorial y BGG"; off=await searchRules(gameName).catch(e=>{ console.warn(e); return null; }); }
@@ -876,6 +890,7 @@ async function sendQ(q){
   state.chat.push({role:"user",content:q}); chat.append(msgEl("user",q));
   const ai=el("div","msg ai","Pensando…"); chat.append(ai); ai.scrollIntoView({behavior:"smooth",block:"end"});
   const g=state.game;
+  if(!g._fuenteTexto){ const off=await findRules(str(g.titulo)).catch(()=>null); if(off&&off.texto) g._fuenteTexto=String(off.texto); }
   const ctx="Eres el árbitro amable de una partida de «"+str(g.titulo)+"». Responde dudas de reglas en español de España, breve (1-4 frases), claro y sin rodeos. Basa tus respuestas en las reglas de abajo. Si las reglas no lo cubren, dilo y da la interpretación más razonable indicando que es una sugerencia. No uses markdown.\n\nREGLAS:\n"+
     (g._fuenteTexto ? g._fuenteTexto.slice(0,45000)+"\n\nRESUMEN:\n" : "")+str(g.referencia)+
     "\n\nEXPLICACIÓN PREPARADA:\n"+JSON.stringify({objetivo:g.objetivo,preparacion:g.preparacion,turno:g.turno,acciones:g.acciones,fin:g.fin_partida,puntuacion:g.puntuacion,faq:g.faq}).slice(0,15000);
@@ -1084,7 +1099,7 @@ function renderCol(){
   $("#colCount").textContent = n? "("+n+")" : "";
   $("#colStat").textContent = n+(n===1?" juego":" juegos");
   const dl=$("#colList"); dl.textContent=""; col.juegos.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).forEach(j=>{ const o=el("option"); o.value=j.nombre; dl.append(o); });
-  $("#pickCard").classList.toggle("hidden", n===0);
+  $("#pickCard").classList.toggle("hidden", n===0); $("#prepCard").classList.toggle("hidden", n===0); if(!prep.running) prepPaint();
   const grid=$("#colGrid"); grid.textContent="";
   if(!n){ const c=el("div","card"); c.style.gridColumn="1/-1";
     c.append(el("b",null,"Tu colección está vacía"), el("p","note","Pulsa «Importar juegos»: puedes subir el CSV de BoardGameGeek, pegar una lista o hacer una foto a tu estantería."));
@@ -1161,17 +1176,76 @@ function openGameModal(j){
   } else ni.focus();
 }
 $("#btnAddOne").onclick=()=>openGameModal(null);
+$("#btnPrep").onclick=()=>prepareCollection();
 function explainFromCol(name){
   show("#vHome"); $("#gName").value=name;
   toast("Sube el manual, o elige «Solo nombre»");
 }
-async function openExplained(id, name){
+async function loadExplanationRaw(id){
   let raw=null; const ref=libRef();
   if(ref){ try{ const s=await ref.doc(id).get(); if(s.exists) raw=s.data().datos; }catch(e){} }
   if(!raw){ const loc=lsGet("mesalista_lib")||{}; if(loc[id]) raw=loc[id].datos; }
+  return raw;
+}
+async function openExplained(id, name){
+  const raw=await loadExplanationRaw(id);
   if(!raw){ const g=findGame(name); if(g){ delete g.explicadoId; colSave(); } toast("No encuentro esa explicación; vuelve a crearla"); return explainFromCol(name); }
   try{ state.game=JSON.parse(raw); state.docId=id; state.chat=[]; renderResult(); show("#vRes"); }catch(e){ toast("No se pudo abrir"); }
 }
+
+/* ---- preparar la colección por adelantado ---- */
+const prep={running:false, stop:false};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function prepTodo(){ return col.juegos.filter(j=>!j.expansion && !j.explicadoId && j.prep!=="sin_reglamento"); }
+function prepPaint(msg){
+  const base=col.juegos.filter(j=>!j.expansion); const hechos=base.filter(j=>j.explicadoId).length;
+  const st=$("#prepState"), b=$("#btnPrep"), bar=$("#prepBar"); if(!st) return;
+  bar.style.transform="scaleX("+(base.length? (hechos/base.length).toFixed(3):0)+")";
+  st.textContent = msg || (hechos+" de "+base.length+" juegos preparados"+(prepTodo().length? "" : ". Todo listo."));
+  b.textContent = prep.running? "Pausar" : (hechos? "Seguir preparando" : "Preparar mi colección");
+  b.disabled = !prep.running && !prepTodo().length;
+}
+async function saveExplanationFor(j, g){
+  const id="juego_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
+  const doc={tipo:"juego", titulo:str(g.titulo), creado:Date.now(), datos:JSON.stringify(g).slice(0,240000)};
+  await libRef().doc(id).set(doc);
+  j.explicadoId=id; colSave();
+}
+async function prepareCollection(){
+  if(prep.running){ prep.stop=true; lsSet("ml_prep_activo", false); prepPaint("Pausando cuando acabe este juego…"); return; }
+  if(!MLAjustes.get().key){ openSettings(true); return; }
+  if(!libRef()){ toast("Espera un segundo y vuelve a pulsar"); return; }
+  prep.running=true; prep.stop=false; lsSet("ml_prep_activo", true); prepPaint();
+  let seguidos429=0;
+  for(const j of prepTodo()){
+    if(prep.stop) break;
+    try{
+      prepPaint("Buscando el reglamento de «"+j.nombre+"»…");
+      let off=await findRules(j.nombre);
+      if(!off) off=await searchRules(j.nombre);
+      if(!off){ j.prep="sin_reglamento"; colSave(); continue; }
+      await sleep(4000);
+      prepPaint("Escribiendo la explicación de «"+j.nombre+"»…");
+      const g=await askGame({name:j.nombre, text:String(off.texto), images:[], style:"rapida", players:"", notes:""});
+      g._meta={estilo:"rapida", fuente:"reglamento oficial"+(off.origen==="pdf"? " (PDF)":"")+(off.edicion? ", "+off.edicion:""), creado:Date.now(), preparada:true};
+      g._fuenteTexto=""; g._fuentesReglas=arr(off.fuentes).slice(0,8); g.titulo=j.nombre;
+      await saveExplanationFor(j, g);
+      seguidos429=0; renderCol(); await sleep(4000);
+    }catch(e){
+      if(e && e.code==="rate_limited"){
+        seguidos429++;
+        if(seguidos429>=2){ prep.running=false; prepPaint("Gemini ha llegado a su límite gratuito por hoy. Seguiré solo la próxima vez que abras la app."); return; }
+        prepPaint("Gemini pide una pausa, sigo en un minuto…"); await sleep(65000);
+      } else if(e && (e.code==="no_key"||e.code==="bad_key")){ prep.running=false; openSettings(true); prepPaint(); return; }
+      else if(e && e.code==="offline"){ prep.running=false; prepPaint("Sin conexión. Pulsa «Seguir preparando» cuando vuelvas a tenerla."); return; }
+      else { console.warn("prep", j.nombre, e); await sleep(3000); }
+    }
+  }
+  prep.running=false;
+  if(!prepTodo().length) lsSet("ml_prep_activo", false);
+  prepPaint(prep.stop? "En pausa." : undefined); loadLibrary();
+}
+setTimeout(()=>{ if(lsGet("ml_prep_activo") && MLAjustes.get().key && prepTodo().length) prepareCollection(); }, 6000);
 
 /* ---- IA: completar datos ---- */
 async function enrich(items){
@@ -1390,9 +1464,9 @@ function openSettings(first){
   const bk=el("div","stack"); bk.style.borderTop="2px solid var(--line)"; bk.style.paddingTop="12px";
   bk.append(el("b",null,"Copia de seguridad"), el("p","note","Guarda tus explicaciones, colección y reglamentos en un texto para pasarlos a otro móvil."));
   const r2=el("div","row"); const ex=el("button","btn small","Exportar"); const im=el("button","btn small","Importar");
-  ex.onclick=async()=>{ const o={}; for(let i=0;i<localStorage.length;i++){ const kk=localStorage.key(i); if(kk!=="ml_ajustes") o[kk]=localStorage.getItem(kk); } const t=JSON.stringify(o); if(!(await MLShare("Copia de Mesa Lista",t))) copy(t); };
+  ex.onclick=async()=>{ const t=await MLBackup.dump(); if(!(await MLShare("Copia de Mesa Lista",t))) copy(t); };
   im.onclick=()=>{ const ta=el("textarea","input"); ta.placeholder="Pega aquí la copia"; const ok=el("button","btn small primary","Restaurar"); bk.append(ta,ok);
-    ok.onclick=()=>{ try{ const o=JSON.parse(ta.value); Object.entries(o).forEach(([kk,v])=>localStorage.setItem(kk,v)); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); }catch(e){ toast("Esa copia no es válida"); } }; };
+    ok.onclick=async()=>{ try{ await MLBackup.restore(ta.value); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); }catch(e){ toast("Esa copia no es válida"); } }; };
   r2.append(ex,im); bk.append(r2); c.append(bk);
   const pw=el("a","pbgg","Powered by BGG"); pw.href="https://boardgamegeek.com"; pw.target="_blank"; c.append(pw);
   c.append(el("p","note","Datos e imágenes de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));

@@ -176,23 +176,52 @@ function makeDict(){
   };
 }
 
-/* ---------------- base de datos local ---------------- */
+/* ---------------- base de datos local (IndexedDB, con migración desde localStorage) ---------------- */
 const PFX="ml_db:";
-function snapDoc(path){
-  let raw=null; try{ raw=localStorage.getItem(PFX+path); }catch(e){}
-  const id=path.split("/").pop();
-  const data = raw? JSON.parse(raw) : undefined;
-  return {id, exists: !!raw, data:()=>data, metadata:{fromCache:false,hasPendingWrites:false}};
-}
+const KV = (()=>{
+  const hasIDB = typeof indexedDB!=="undefined";
+  let dbp=null;
+  function open(){
+    if(dbp) return dbp;
+    dbp = new Promise((res,rej)=>{ const r=indexedDB.open("mesalista",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); })
+      .then(async d=>{ // pasar lo que hubiera en localStorage
+        try{ if(!localStorage.getItem("ml_idb_migrado")){
+          const keys=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(PFX)) keys.push(k); }
+          await new Promise((res,rej)=>{ const t=d.transaction("kv","readwrite"); const s=t.objectStore("kv"); keys.forEach(k=>{ try{ s.put(JSON.parse(localStorage.getItem(k)), k.slice(PFX.length)); }catch(e){} }); t.oncomplete=res; t.onerror=()=>rej(t.error); });
+          keys.forEach(k=>localStorage.removeItem(k)); localStorage.setItem("ml_idb_migrado","1");
+        } }catch(e){ console.warn("migración", e); }
+        return d; });
+    return dbp;
+  }
+  function req(mode, fn){ return open().then(d=>new Promise((res,rej)=>{ const t=d.transaction("kv",mode); const r=fn(t.objectStore("kv")); t.oncomplete=()=>res(r&&r.result); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error||new Error("abort")); })); }
+  if(!hasIDB){ // reserva: localStorage
+    return {
+      get: async k=>{ const r=localStorage.getItem(PFX+k); return r? JSON.parse(r) : undefined; },
+      set: async (k,v)=>{ localStorage.setItem(PFX+k, JSON.stringify(v)); },
+      del: async k=>{ localStorage.removeItem(PFX+k); },
+      list: async p=>{ const out=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(PFX+p)) out.push([k.slice(PFX.length), JSON.parse(localStorage.getItem(k))]); } return out; },
+      all: async ()=>KV.list("")
+    };
+  }
+  return {
+    get: k=>req("readonly", s=>s.get(k)),
+    set: (k,v)=>req("readwrite", s=>s.put(v,k)),
+    del: k=>req("readwrite", s=>s.delete(k)),
+    list: async p=>{ const range=IDBKeyRange.bound(p, p+"\uffff"); const [ks,vs]=await Promise.all([req("readonly",s=>s.getAllKeys(range)), req("readonly",s=>s.getAll(range))]); return (ks||[]).map((k,i)=>[k,vs[i]]); },
+    all: async ()=>{ const [ks,vs]=await Promise.all([req("readonly",s=>s.getAllKeys()), req("readonly",s=>s.getAll())]); return (ks||[]).map((k,i)=>[k,vs[i]]); }
+  };
+})();
+window.MLKV = KV;
+function mkSnap(path, data){ return {id:path.split("/").pop(), exists: data!==undefined && data!==null, data:()=>data, metadata:{fromCache:false,hasPendingWrites:false}}; }
 function docRef(path){
   return {
     id:path.split("/").pop(), path,
-    async get(){ return snapDoc(path); },
-    async set(d){ try{ localStorage.setItem(PFX+path, JSON.stringify(d)); }catch(e){ throw err("quota_exceeded","El móvil no tiene más espacio para la app."); } },
-    async update(d){ const s=snapDoc(path); if(!s.exists) throw err("invalid_argument"); return this.set(Object.assign({}, s.data(), d)); },
-    async delete(){ try{ localStorage.removeItem(PFX+path); }catch(e){} },
+    async get(){ return mkSnap(path, await KV.get(path)); },
+    async set(d){ try{ await KV.set(path, JSON.parse(JSON.stringify(d))); }catch(e){ throw err("quota_exceeded","El móvil no tiene más espacio para la app."); } },
+    async update(d){ const cur=await KV.get(path); if(cur===undefined) throw err("invalid_argument"); return this.set(Object.assign({}, cur, d)); },
+    async delete(){ await KV.del(path); },
     collection(sub){ return colRef(path+"/"+sub); },
-    onSnapshot(next){ next(snapDoc(path)); return ()=>{}; }
+    onSnapshot(next){ this.get().then(next); return ()=>{}; }
   };
 }
 function colRef(path, filters=[], lim=1000){
@@ -204,20 +233,22 @@ function colRef(path, filters=[], lim=1000){
     orderBy(){ return q; },
     limit(n){ return colRef(path, filters, n); },
     async get(){
-      const pre=PFX+path+"/"; const docs=[];
-      for(let i=0;i<localStorage.length;i++){
-        const k=localStorage.key(i); if(!k || !k.startsWith(pre)) continue;
-        const rest=k.slice(pre.length); if(rest.includes("/")) continue;
-        const s=snapDoc(path+"/"+rest); const d=s.data()||{};
-        if(filters.every(([f,op,v])=> op==="==" ? d[f]===v : true)) docs.push(s);
-      }
-      const out=docs.slice(0,lim);
-      return {docs:out, size:out.length, empty:!out.length, docChanges:()=>[], metadata:{fromCache:false,hasPendingWrites:false}};
+      const rows=(await KV.list(path+"/")).filter(([k])=>!k.slice(path.length+1).includes("/"));
+      const docs=rows.filter(([k,d])=>filters.every(([f,op,v])=> op==="==" ? (d||{})[f]===v : true)).map(([k,d])=>mkSnap(k,d)).slice(0,lim);
+      return {docs, size:docs.length, empty:!docs.length, docChanges:()=>[], metadata:{fromCache:false,hasPendingWrites:false}};
     },
     onSnapshot(next){ q.get().then(next); return ()=>{}; }
   };
   return q;
 }
+/* copia de seguridad: localStorage + base de datos */
+window.MLBackup = {
+  async dump(){ const ls={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k!=="ml_ajustes") ls[k]=localStorage.getItem(k); } return JSON.stringify({v:2, ls, db:await KV.all()}); },
+  async restore(text){ const o=JSON.parse(text);
+    if(o.v===2){ Object.entries(o.ls||{}).forEach(([k,v])=>localStorage.setItem(k,v)); for(const [k,v] of (o.db||[])) await KV.set(k,v); }
+    else { for(const [k,v] of Object.entries(o)){ if(k.startsWith(PFX)) await KV.set(k.slice(PFX.length), JSON.parse(v)); else localStorage.setItem(k,v); } }
+  }
+};
 const db = { doc: docRef, collection: p=>colRef(p) };
 const user = { id: async()=>"local", can: async()=>true, canEdit: async()=>true, isOwner: async()=>true };
 
