@@ -44,10 +44,19 @@ async function testKey(key){
 }
 window.MLGemini = { testKey, listModels };
 
-async function gemini({contents, json=false, search=false, system}){
+function pickPro(list){
+  const names=list.map(m=>m.name.replace(/^models\//,"")).filter(n=>/pro/.test(n) && /gemini/.test(n) && !/(image|tts|live|audio|embed|vision)/.test(n));
+  const score=n=>{ const v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||"0"); return v*10-(/preview|exp/.test(n)?3:0); };
+  names.sort((a,b)=>score(b)-score(a)); return names[0]||"";
+}
+async function gemini({contents, json=false, search=false, system, heavy=false}){
   const c = cfg();
   if(!c.key) throw err("no_key","Falta la clave de Gemini.");
-  const model = c.model || "gemini-2.5-flash";
+  let model = c.model || "gemini-2.5-flash";
+  if(heavy && c.pago && c.calidad==="pro"){
+    if(!c.modelPro){ try{ const mp=pickPro(await listModels(c.key)); if(mp) setCfg({modelPro:mp}); }catch(e){} }
+    model = cfg().modelPro || model;
+  }
   const body = { contents };
   if(system) body.systemInstruction = {parts:[{text:system}]};
   if(search) body.tools = [{google_search:{}}];
@@ -72,7 +81,7 @@ async function gemini({contents, json=false, search=false, system}){
   }
   if(r.status===404){ // modelo retirado: elegir otro y reintentar una vez
     const nm = pickModel(await listModels(c.key)); setCfg({model:nm});
-    if(nm!==model) return gemini({contents,json,search,system});
+    if(nm!==model) return gemini({contents,json,search,system,heavy});
     throw err("bad_request","Modelo no disponible");
   }
   if(!r.ok) throw err("unavailable","Gemini no responde ("+lastStatus+"). Inténtalo de nuevo.");
@@ -106,7 +115,7 @@ const sample = async function(input, opts={}){
   return {text:res.text, truncated:false};
 };
 sample.json = async function(input, opts={}){
-  const res = await gemini({contents: await toContents(input, opts.images, opts.pdf), json:true});
+  const res = await gemini({contents: await toContents(input, opts.images, opts.pdf), json:true, heavy: opts.modelTier==="default"});
   return parseJSON(res.text);
 };
 sample.limits = async ()=>({images:true});

@@ -194,6 +194,8 @@
         <button class="btn small" id="btnRedo">Otro estilo</button>
         <button class="btn small hidden" id="btnAddCol">Añadir a mi colección</button>
         <button class="btn small" id="btnScoreHere">Apuntar puntos</button>
+        <button class="btn small" id="btnQuiz">Test de reglas</button>
+        <button class="btn small ttsOnly" id="btnHands">Manos libres</button>
       </div>
     </section>
     <nav class="tabs" role="tablist">
@@ -630,6 +632,7 @@ function renderResult(){
   const d=Math.max(0,Math.min(5,Math.round(Number(g.dificultad)||0)));
   if(d) pills.append(el("span","pill","Dificultad "+"●".repeat(d)+"○".repeat(5-d)));
   if(g._meta) pills.append(el("span","pill",(STYLES[g._meta.estilo]||{}).label||""));
+  if(g._meta && arr(g._meta.expansiones).length) pills.append(el("span","pill","Con "+arr(g._meta.expansiones).join(", ")));
   $("#rHook").textContent=str(g.gancho);
   $("#rHook").classList.toggle("hidden",!g.gancho);
   renderExp(); renderGuion(); renderChuleta(); renderDudas();
@@ -772,6 +775,7 @@ function renderExp(){
   const fuente=((g._meta||{}).fuente||"");
   if(/conocimiento de la IA/.test(fuente)) box.append(manualUpgradeCard(g));
   const toc=el("nav","toc"); toc.setAttribute("aria-label","Índice"); const tocList=el("ol"); toc.append(el("h3",null,"Índice"), tocList); box.append(toc);
+  box.append(expansionsBlock(g));
   let n=0;
   function add(color, title, build, opts){
     const s=section(color, title); s.id="sec-"+(++n); s.tabIndex=-1; if(opts&&opts.hl) s.classList.add("hl"); build(s); box.append(s);
@@ -1323,6 +1327,8 @@ function openGameModal(j){
 }
 $("#btnAddOne").onclick=()=>openGameModal(null);
 $("#btnScoreHere").onclick=()=>newMatchDialog({juego:str(state.game.titulo)});
+$("#btnQuiz").onclick=()=>openQuiz(state.game);
+$("#btnHands").onclick=()=>handsFree(state.game);
 $("#btnPrep").onclick=()=>prepareCollection();
 function explainFromCol(name){
   show("#vHome"); $("#gName").value=name;
@@ -1371,17 +1377,17 @@ async function prepareCollection(){
       let off=await findRules(j.nombre);
       if(!off) off=await searchRules(j.nombre);
       if(!off){ j.prep="sin_reglamento"; colSave(); continue; }
-      await sleep(4000);
+      await sleep(MLAjustes.get().pago? 500 : 4000);
       prepPaint("Escribiendo la explicación de «"+j.nombre+"»…");
       const g=await askGame({name:j.nombre, text:String(off.texto), images:[], style:"rapida", players:"", notes:""});
       g._meta={estilo:"rapida", fuente:"reglamento oficial"+(off.origen==="pdf"? " (PDF)":"")+(off.edicion? ", "+off.edicion:""), creado:Date.now(), preparada:true};
       g._fuenteTexto=""; g._fuentesReglas=arr(off.fuentes).slice(0,8); g.titulo=j.nombre;
       await saveExplanationFor(j, g);
-      seguidos429=0; renderCol(); await sleep(4000);
+      seguidos429=0; renderCol(); await sleep(MLAjustes.get().pago? 500 : 4000);
     }catch(e){
       if(e && e.code==="rate_limited"){
         seguidos429++;
-        if(seguidos429>=2){ prep.running=false; prepPaint("Gemini ha llegado a su límite gratuito por hoy. Seguiré solo la próxima vez que abras la app."); return; }
+        if(seguidos429>=(MLAjustes.get().pago? 5 : 2)){ prep.running=false; prepPaint("Gemini ha llegado a su límite gratuito por hoy. Seguiré solo la próxima vez que abras la app."); return; }
         prepPaint("Gemini pide una pausa, sigo en un minuto…"); await sleep(65000);
       } else if(e && (e.code==="no_key"||e.code==="bad_key")){ prep.running=false; openSettings(true); prepPaint(); return; }
       else if(e && e.code==="offline"){ prep.running=false; prepPaint("Sin conexión. Pulsa «Seguir preparando» cuando vuelvas a tenerla."); return; }
@@ -1580,6 +1586,149 @@ $("#btnPick").onclick=async()=>{
 };
 
 
+
+/* ================= EXPANSIONES ================= */
+function basePrefix(name){ return String(name||"").split(":")[0].replace(/\s+(core box|dynamite box|big box|caja básica|edición coleccionista|collector'?s edition|deluxe)$/i,"").trim(); }
+function collectionExpansions(title){ const cj=findGame(title); const p=norm(basePrefix(cj? cj.nombre : title)); if(!p) return [];
+  return col.juegos.filter(j=>j.expansion && (norm(j.nombre).startsWith(p+" ") || norm(basePrefix(j.nombre))===p)).map(j=>j.nombre); }
+async function knownExpansions(title){ try{ const s=await db.collection("expansiones").doc(slug(title)).get(); return s.exists? s.data() : null; }catch(e){ return null; } }
+async function searchExpansions(title){
+  const cj=findGame(title);
+  const r=await sample.search("Busca en internet qué expansiones tiene el juego de mesa «"+title+"»"+(cj&&cj.nombre!==title? " («"+cj.nombre+"»)":"")+". Muy importante: si ESTA caja o edición ya trae expansiones dentro (por ejemplo «BANG! Dynamite Box» trae varias), ponlas en 'incluidas'. Las que se venden aparte, en 'aparte'. Usa los nombres con los que se venden en España si existen. Responde SOLO con JSON: {\"incluidas\":[\"nombre\"],\"aparte\":[\"nombre\"]}");
+  const t=r.text||""; const a=t.indexOf("{"), b=t.lastIndexOf("}"); let o={incluidas:[],aparte:[]}; try{ o=JSON.parse(t.slice(a,b+1)); }catch(e){}
+  const doc={incluidas:arr(o.incluidas).map(String).slice(0,15), aparte:arr(o.aparte).map(String).slice(0,20), fuentes:arr(r.fuentes).slice(0,5), actualizado:Date.now()};
+  try{ await db.collection("expansiones").doc(slug(title)).set(doc); }catch(e){}
+  return doc;
+}
+function expansionsBlock(g){
+  const title=str(g.titulo); const s=el("section","expbox"); s.append(el("h3",null,"Expansiones"));
+  const body=el("div"); s.append(body);
+  const chosen=new Set(arr((g._meta||{}).expansiones));
+  async function paint(found){
+    body.textContent="";
+    const mine=collectionExpansions(title);
+    const inc=found? arr(found.incluidas) : [];
+    const groups=[["En la caja", inc], ["Tienes en tu colección", mine.filter(n=>!inc.some(x=>norm(x)===norm(n)))]];
+    if(found && arr(found.aparte).length) groups.push(["Se venden aparte", arr(found.aparte).filter(n=>!mine.some(x=>norm(x)===norm(n)) && !inc.some(x=>norm(x)===norm(n)))]);
+    let any=false;
+    groups.forEach(([lbl,list])=>{ if(!list.length) return; any=true; body.append(el("p","note",lbl)); const ch=el("div","chips");
+      list.forEach(n=>{ const b=el("button","chip",n); b.setAttribute("aria-pressed", chosen.has(n)); b.onclick=()=>{ chosen.has(n)? chosen.delete(n) : chosen.add(n); b.setAttribute("aria-pressed", chosen.has(n)); upd(); }; ch.append(b); }); body.append(ch); });
+    if(!any) body.append(el("p","note", found? "No he encontrado expansiones para este juego." : "Si el juego tiene expansiones, elige cuáles añadir y rehago la explicación con sus reglas."));
+    const row=el("div","row"); row.style.marginTop="var(--space-sm)";
+    const go=el("button","btn small primary","Añadir a la explicación"); go.onclick=()=>applyExpansions(g, [...chosen]);
+    const look=el("button","btn small", found? "Buscar otra vez" : "Buscar expansiones");
+    look.onclick=async()=>{ look.disabled=true; look.textContent="Buscando…"; try{ paint(await searchExpansions(title)); }catch(e){ look.disabled=false; look.textContent="No he podido buscar. Probar otra vez"; } };
+    row.append(go, look); body.append(row);
+    function upd(){ const prev=arr((g._meta||{}).expansiones).slice().sort().join("|"); const now=[...chosen].sort().join("|"); go.disabled = now===prev; go.textContent = chosen.size? "Explicar con "+chosen.size+(chosen.size===1?" expansión":" expansiones") : (prev? "Quitar las expansiones" : "Añadir a la explicación"); }
+    upd();
+  }
+  knownExpansions(title).then(f=>paint(f));
+  return s;
+}
+async function applyExpansions(g, names){
+  const title=str(g.titulo); stopTts(); show("#vLoad"); startLoadingMsgs();
+  try{
+    let base=g._fuenteTexto; if(!base){ const off=await findRules(title).catch(()=>null); base= off&&off.texto? String(off.texto) : str(g.referencia); }
+    let text="REGLAS DEL JUEGO BASE («"+title+"»):\n"+base.slice(0,50000);
+    const fuentes=arr(g._fuentesReglas).slice();
+    for(const n of names){
+      $("#loadTitle").textContent="Buscando las reglas de «"+n+"»…";
+      let off=await findRules(n).catch(()=>null);
+      if(!off) off=await searchRules(n+" (expansión de "+title+")").catch(()=>null);
+      if(off && off.texto){ text+="\n\n### EXPANSIÓN «"+n+"»:\n"+String(off.texto).slice(0,20000); arr(off.fuentes).slice(0,3).forEach(f=>fuentes.push(f)); }
+      else text+="\n\n### EXPANSIÓN «"+n+"»: no se encontró el reglamento; usa lo que sepas y avísalo en dudas_manual.";
+    }
+    $("#loadTitle").textContent= names.length? "Integrando las expansiones…" : "Volviendo al juego base…";
+    const notes = names.length ? "Integra estas expansiones en la explicación: "+names.join(", ")+". En cada apartado, cuando algo lo añada o cambie una expansión, empieza esa línea con su nombre entre paréntesis, por ejemplo «(Dodge City) …». Incluye sus componentes en 'componentes' y en 'mesa', y explica cómo combinarlas si se juegan juntas." : "";
+    const est=(g._meta||{}).estilo||"rapida";
+    const g2=await askGame({name:title, text, images:[], style:est, players:(g._meta||{}).jugadoresMesa||"", notes});
+    g2.titulo=title; g2._meta=Object.assign({}, g._meta||{}, {expansiones:names, creado:Date.now()}); g2._fuenteTexto=text.slice(0,60000); g2._fuentesReglas=fuentes.slice(0,10);
+    state.game=g2; state.docId=null; state.chat=[]; renderResult(); show("#vRes"); saveGame();
+  }catch(e){ console.error(e); state.game=g; show("#vRes"); toast(e&&e.code==="rate_limited"? "Límite de Gemini: espera un minuto" : "No he podido añadir las expansiones"); }
+  finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
+}
+
+/* ================= TEST DE REGLAS (opcional) ================= */
+async function persistGame(g){ if(state.game===g && state.docId){ try{ await libRef().doc(state.docId).set({tipo:"juego", titulo:str(g.titulo), creado:(g._meta&&g._meta.creado)||Date.now(), datos:JSON.stringify(g).slice(0,240000)}); }catch(e){} } }
+async function openQuiz(g){
+  const {m,c}=modal(); c.append(el("h2",null,"Test de reglas"), el("p","note","Cuatro preguntas rápidas para ver si ha quedado claro. Es opcional: podéis saltarlo cuando queráis."));
+  const area=el("div","stack"); c.append(area);
+  const close=el("button","btn small","Cerrar"); close.onclick=()=>m.remove(); c.append(close);
+  let qs=arr(g.test);
+  if(!qs.length){ area.append(el("p","note","Preparando las preguntas…"));
+    try{ const reglas=g._fuenteTexto || ((await findRules(str(g.titulo)).catch(()=>null))||{}).texto || str(g.referencia);
+      const r=await sample.json("Prepara un test de 4 preguntas de opción múltiple, en español de España, para comprobar que alguien ha entendido las reglas de «"+str(g.titulo)+"»: objetivo, turno, una regla que se suele olvidar y la puntuación. Tres opciones por pregunta, solo una correcta, y una explicación corta. Basado SOLO en estas reglas:\n"+String(reglas).slice(0,40000)+"\n\nResponde SOLO JSON: {\"preguntas\":[{\"p\":\"\",\"opciones\":[\"\",\"\",\"\"],\"correcta\":0,\"porque\":\"\"}]}");
+      qs=arr(r.preguntas).filter(q=>q&&q.p&&arr(q.opciones).length>=2).slice(0,5); g.test=qs; persistGame(g);
+    }catch(e){ area.textContent=""; area.append(el("p","err","No he podido preparar el test ahora.")); return; } }
+  let i=0, ok=0;
+  function paint(){ area.textContent="";
+    if(i>=qs.length){ area.append(el("h3",null,ok+" de "+qs.length+" bien"), el("p",null, ok===qs.length? "¡Perfecto! Listos para jugar." : ok>=qs.length/2? "Casi. Repasad lo que ha fallado y a jugar." : "Mejor repasar la explicación antes de empezar."));
+      const again=el("button","btn small","Repetir el test"); again.onclick=()=>{ i=0; ok=0; paint(); }; area.append(again); return; }
+    const q=qs[i]; area.append(el("p","note","Pregunta "+(i+1)+" de "+qs.length), el("h3",null,str(q.p)));
+    const opts=el("div","quizopts"); area.append(opts);
+    arr(q.opciones).forEach((o,k)=>{ const b=el("button","quizopt",str(o)); b.onclick=()=>{ const right=k===Number(q.correcta); if(right) ok++;
+      [...opts.children].forEach((x,j)=>{ x.disabled=true; if(j===Number(q.correcta)) x.classList.add("right"); else if(x===b) x.classList.add("wrong"); });
+      area.append(el("p",null,(right? "¡Bien! " : "No. ")+str(q.porque)));
+      const nx=el("button","btn primary", i+1<qs.length? "Siguiente pregunta" : "Ver resultado"); nx.onclick=()=>{ i++; paint(); }; area.append(nx); nx.focus(); };
+      opts.append(b); }); }
+  paint();
+}
+
+/* ================= MANOS LIBRES ================= */
+let hfListener=null;
+function listenOnce(ms){
+  return new Promise(resolve=>{
+    if(!dict) return resolve("");
+    let txt="", done=false; const finish=()=>{ if(done) return; done=true; hfListener=null; clearTimeout(t); resolve(txt.trim()); };
+    hfListener={ partial:t2=>{ txt=t2; }, final:t2=>{ txt=t2; finish(); }, idle:()=>finish() };
+    const t=setTimeout(()=>{ dict.stop().catch(()=>{}); setTimeout(finish,600); }, ms);
+    dict.start().catch(()=>finish());
+  });
+}
+let hfHooked=false;
+function hookDict(){ if(hfHooked||!dict) return; hfHooked=true;
+  dict.onPartial(({text})=>{ hfListener&&hfListener.partial(text); });
+  dict.onFinal(({text})=>{ hfListener&&hfListener.final(text); });
+  dict.onState(({state:s})=>{ if(s!=="listening" && hfListener) hfListener.idle(); }); }
+function sectionTexts(){
+  return [...document.querySelectorAll("#tExp > .sec")].map(s=>{ const t=s.querySelector("h3").textContent.trim(); const c=s.cloneNode(true); c.querySelectorAll("h3, svg, button, .chips, .note").forEach(x=>x.remove()); return {title:t, text:c.innerText.replace(/\s+\n/g,"\n").trim(), el:s}; }).filter(x=>x.text && x.title!=="Fuentes");
+}
+async function handsFree(g){
+  if(!tts){ toast("La voz no está disponible en este móvil"); return; }
+  selectTab("exp"); hookDict();
+  const secs=sectionTexts(); if(!secs.length) return;
+  let i=0, on=true;
+  const {m,c}=modal(); m.classList.add("hf");
+  const ttl=el("h2"), st=el("p","note"); c.append(el("p","note","Manos libres"), ttl, st);
+  const row=el("div","hfbtns");
+  const mk=(t,f,cls)=>{ const b=el("button","btn small"+(cls?" "+cls:""),t); b.onclick=f; row.append(b); return b; };
+  let cmd=null; const go=x=>{ cmd=x; try{ tts.stop(); }catch(e){} try{ dict&&dict.stop(); }catch(e){} };
+  mk("Anterior",()=>go("ant")); mk("Repetir",()=>go("rep")); mk("Siguiente",()=>go("sig"),"primary"); mk("Salir",()=>go("salir"));
+  c.append(row);
+  c.append(el("p","note", dict? "Al acabar cada parte di «siguiente», «repite», «anterior» o «para». Si dices otra cosa, la tomo como una duda." : "Usa los botones para avanzar."));
+  async function say(t){ try{ await tts.speak(t.slice(0,1900),{language:"es"}); }catch(e){} }
+  while(on && i>=0 && i<secs.length){
+    const s=secs[i]; ttl.textContent=s.title; st.textContent="Leyendo…"; s.el.scrollIntoView({block:"start"}); cmd=null;
+    await say(s.title+". "+s.text);
+    if(!cmd && dict){ st.textContent="Te escucho…"; const heard=norm(await listenOnce(7000));
+      if(/^(siguiente|sigue|vale|continua|adelante|ok)/.test(heard)) cmd="sig";
+      else if(/^(repite|repitelo|otra vez|de nuevo)/.test(heard)) cmd="rep";
+      else if(/^(anterior|atras|vuelve)/.test(heard)) cmd="ant";
+      else if(/^(para|salir|stop|termina|basta|fin)/.test(heard)) cmd="salir";
+      else if(heard.length>3){ st.textContent="Pensando la respuesta…";
+        try{ const reglas=g._fuenteTexto || ((await findRules(str(g.titulo)).catch(()=>null))||{}).texto || str(g.referencia);
+          const r=await sample([{role:"user",content:"Eres el árbitro de «"+str(g.titulo)+"». Responde en español de España, en 1 a 3 frases y sin markdown, a esta duda de reglas, basándote en estas reglas:\n"+String(reglas).slice(0,40000)+"\n\nDUDA: "+heard}],{cache:false});
+          st.textContent="Respuesta"; await say(r.text||"No lo sé seguro."); }catch(e){ await say("No he podido responder ahora."); }
+        cmd="rep-wait"; }
+      else { st.textContent="En pausa: pulsa un botón o di algo."; while(!cmd && on){ const again=norm(await listenOnce(8000)); if(/^(siguiente|sigue|vale)/.test(again)) cmd="sig"; else if(/^(repite|otra vez)/.test(again)) cmd="rep"; else if(/^(anterior|atras)/.test(again)) cmd="ant"; else if(/^(para|salir|stop)/.test(again)) cmd="salir"; if(!document.body.contains(m)) on=false; } }
+    }
+    if(!cmd){ st.textContent="En pausa: pulsa un botón."; await new Promise(r=>{ const iv=setInterval(()=>{ if(cmd||!document.body.contains(m)){ clearInterval(iv); r(); } },250); }); }
+    if(!document.body.contains(m)) break;
+    if(cmd==="sig") i++; else if(cmd==="ant") i=Math.max(0,i-1); else if(cmd==="salir") break; else if(cmd==="rep-wait") { /* tras una duda, vuelve a escuchar en la misma parte */ }
+  }
+  try{ tts.stop(); }catch(e){} m.remove(); if(i>=secs.length) toast("Explicación terminada. ¡A jugar!");
+}
+
 /* ================= PARTIDAS: hojas de puntuación ================= */
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 function dayKey(t){ const d=new Date(t); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -1610,11 +1759,32 @@ async function renderScoreHome(){
   const wl=Object.entries(wins).sort((a,b)=>b[1]-a[1]);
   if(wl.length){ const rk=el("section","card"); rk.append(el("h3",null,"Ranking de la mesa")); const ol=el("ol","rank");
     wl.slice(0,8).forEach(([id,n])=>{ const p=playerById(id); const li=el("li"); li.append(avatar(p,36), el("span",null,p.nombre), el("b",null, n+(n===1?" victoria":" victorias"))); ol.append(li); }); rk.append(ol); box.append(rk); }
+  // estadísticas
+  const done=matches.list.filter(m=>hasScores(m));
+  if(done.length){ const stc=el("section","card"); stc.append(el("h3",null,"Estadísticas"));
+    const segS=el("div","seg two"); const bJ=el("button",null,"Por jugador"), bG=el("button",null,"Por juego"); segS.append(bJ,bG); stc.append(segS);
+    const out=el("div","stats"); stc.append(out);
+    function byPlayer(){ out.textContent=""; const t=el("table","stt"); t.innerHTML="<thead><tr><th scope='col'>Jugador</th><th scope='col'>Partidas</th><th scope='col'>Victorias</th><th scope='col'>Mejor</th><th scope='col'>Su juego</th></tr></thead>"; const tb=el("tbody");
+      const ids=[...new Set(done.flatMap(m=>m.jugadores))];
+      const rows=ids.map(id=>{ const ms=done.filter(m=>m.jugadores.includes(id)); let w=0, best=null; const fav={};
+        ms.forEach(m=>{ const r=ranking(m); const i=m.jugadores.indexOf(id); if(r.pos[i]===1) w++; best = best==null? r.t[i] : Math.max(best, r.t[i]); fav[m.juego]=(fav[m.juego]||0)+1; });
+        const f=Object.entries(fav).sort((a,b)=>b[1]-a[1])[0]; return {id, n:ms.length, w, best, fav:f? f[0]:""}; }).sort((a,b)=>b.w-a.w || b.n-a.n);
+      rows.forEach(r=>{ const p=playerById(r.id); const tr=el("tr"); const th=el("th"); th.scope="row"; th.append(avatar(p,28), el("span",null,p.nombre)); tr.append(th, el("td",null,String(r.n)), el("td",null,r.w+" ("+Math.round(r.w*100/r.n)+"%)"), el("td",null,String(r.best)), el("td","fav",r.fav)); tb.append(tr); });
+      t.append(tb); const w=el("div","sttwrap"); w.append(t); out.append(w); bJ.setAttribute("aria-pressed","true"); bG.setAttribute("aria-pressed","false"); }
+    function byGame(){ out.textContent=""; const t=el("table","stt"); t.innerHTML="<thead><tr><th scope='col'>Juego</th><th scope='col'>Partidas</th><th scope='col'>Quien más gana</th><th scope='col'>Récord</th></tr></thead>"; const tb=el("tbody");
+      const games=[...new Set(done.map(m=>m.juego))];
+      games.map(gn=>{ const ms=done.filter(m=>m.juego===gn); const wins={}; let rec=null, recBy="";
+        ms.forEach(m=>{ const r=ranking(m); r.idx.filter(i=>r.pos[i]===1).forEach(i=>{ wins[m.jugadores[i]]=(wins[m.jugadores[i]]||0)+1; }); r.t.forEach((v,i)=>{ if(rec==null || v>rec){ rec=v; recBy=m.jugadores[i]; } }); });
+        const top=Object.entries(wins).sort((a,b)=>b[1]-a[1])[0]; return {gn, n:ms.length, top, rec, recBy}; }).sort((a,b)=>b.n-a.n)
+      .forEach(r=>{ const tr=el("tr"); const th=el("th",null,r.gn); th.scope="row"; tr.append(th, el("td",null,String(r.n)), el("td",null, r.top? playerById(r.top[0]).nombre+" ("+r.top[1]+")" : ""), el("td",null, r.rec!=null? r.rec+" de "+playerById(r.recBy).nombre : "")); tb.append(tr); });
+      t.append(tb); const w=el("div","sttwrap"); w.append(t); out.append(w); bJ.setAttribute("aria-pressed","false"); bG.setAttribute("aria-pressed","true"); }
+    bJ.onclick=byPlayer; bG.onclick=byGame; byPlayer(); box.append(stc); }
   // sesiones por día
   const byDay={}; matches.list.forEach(m=>{ (byDay[m.dia]=byDay[m.dia]||[]).push(m); });
   const days=Object.keys(byDay).sort().reverse();
   if(!days.length){ const e=el("section","empty"); e.append(el("p",null,"Todavía no hay partidas. Crea la primera y añade a los jugadores con su foto.")); box.append(e); }
-  days.forEach(d=>{ const sec=el("section","session"); sec.append(el("h3",null,dayLabel(d)));
+  days.forEach(d=>{ const sec=el("section","session"); const sh=el("div","row"); sh.append(el("h3",null,dayLabel(d)), el("span","spacer"));
+    const shb=el("button","btn small","Compartir la sesión"); shb.onclick=()=>shareSession(byDay[d], d, shb); sh.append(shb); sec.append(sh);
     byDay[d].forEach(m=>{ const row=el("button","matchrow"); const cj=findGame(m.juego); row.append(smallAv(m.juego, cj));
       const info=el("span","mi"); info.append(el("b",null,m.juego));
       const r=ranking(m); const win=hasScores(m)? r.idx.filter(i=>r.pos[i]===1).map(i=>playerById(m.jugadores[i]).nombre).join(" y ") : "";
@@ -1630,6 +1800,36 @@ async function renderScoreHome(){
 }
 
 async function resizePhoto(file){ const b=await shrink(file,256,.82); return await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }); }
+/* recorte circular con zoom y arrastre */
+function cropDialog(file){
+  return new Promise(async resolve=>{
+    const url=URL.createObjectURL(file);
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; }).catch(()=>null);
+    if(!img){ URL.revokeObjectURL(url); resolve(null); return; }
+    const {m,c}=modal(); m.classList.add("top"); c.append(el("h2",null,"Encuadra la cara"), el("p","note","Arrastra la foto y usa el zoom para que la cara quede dentro del círculo."));
+    const S=280; const stage=el("div","cropstage"); const cv=document.createElement("canvas"); cv.width=S*2; cv.height=S*2; cv.className="cropcv"; stage.append(cv); c.append(stage);
+    const zl=el("label","lbl","Zoom"); const z=el("input","range"); z.type="range"; z.min="1"; z.max="4"; z.step="0.01"; z.value="1"; z.id="cropzoom"; zl.htmlFor="cropzoom"; c.append(zl,z);
+    const base=Math.max(S/img.naturalWidth, S/img.naturalHeight); let sc=1, ox=0, oy=0;
+    const ctx=cv.getContext("2d");
+    function clamp(){ const w=img.naturalWidth*base*sc, h2=img.naturalHeight*base*sc; const mx=Math.max(0,(w-S)/2), my=Math.max(0,(h2-S)/2); ox=Math.max(-mx,Math.min(mx,ox)); oy=Math.max(-my,Math.min(my,oy)); }
+    function draw(){ clamp(); ctx.setTransform(2,0,0,2,0,0); ctx.clearRect(0,0,S,S); const w=img.naturalWidth*base*sc, h2=img.naturalHeight*base*sc; ctx.drawImage(img, S/2-w/2+ox, S/2-h2/2+oy, w, h2); }
+    draw();
+    z.oninput=()=>{ sc=Number(z.value); draw(); };
+    const pts=new Map(); let last=null, pinch0=null;
+    cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pts.size===2){ const [a,b]=[...pts.values()]; pinch0={d:Math.hypot(a.x-b.x,a.y-b.y), s:sc}; } });
+    cv.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId)) return; const prev=pts.get(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pts.size===2 && pinch0){ const [a,b]=[...pts.values()]; sc=Math.max(1,Math.min(4, pinch0.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch0.d)); z.value=String(sc); }
+      else { const r=cv.getBoundingClientRect(); const k=S/r.width; ox+=(e.clientX-prev.x)*k; oy+=(e.clientY-prev.y)*k; }
+      draw(); });
+    const up=e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch0=null; }; cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+    cv.addEventListener("wheel",e=>{ e.preventDefault(); sc=Math.max(1,Math.min(4, sc*(e.deltaY<0?1.08:0.92))); z.value=String(sc); draw(); },{passive:false});
+    const row=el("div","row"); const cancel=el("button","btn small","Cancelar"); const ok=el("button","btn primary","Usar esta foto");
+    const finish=v=>{ URL.revokeObjectURL(url); m.remove(); resolve(v); };
+    cancel.onclick=()=>finish(null);
+    ok.onclick=()=>{ const out=document.createElement("canvas"); out.width=256; out.height=256; const o=out.getContext("2d"); const k=256/S; const w=img.naturalWidth*base*sc*k, h2=img.naturalHeight*base*sc*k; o.drawImage(img, 128-w/2+ox*k, 128-h2/2+oy*k, w, h2); finish(out.toDataURL("image/jpeg",0.85)); };
+    row.append(cancel, el("span","spacer"), ok); c.append(row);
+  });
+}
 function playerDialog(p, done){
   const isNew=!p; p = p || {id:"p"+Date.now().toString(36), nombre:"", foto:""};
   const {m,c}=modal(); c.append(el("h2",null,isNew? "Nuevo jugador":"Editar jugador"));
@@ -1638,7 +1838,7 @@ function playerDialog(p, done){
   const cam=el("input"); cam.type="file"; cam.accept="image/*"; cam.setAttribute("capture","user"); cam.className="hidden";
   const gal=el("input"); gal.type="file"; gal.accept="image/*"; gal.className="hidden";
   const lc=el("label","btn small","Hacer foto"); lc.append(cam); const lg=el("label","btn small","Elegir foto"); lg.append(gal);
-  const onf=async e=>{ const f=e.target.files[0]; if(!f) return; try{ foto=await resizePhoto(f); paint(); }catch(err){ toast("No pude abrir la foto"); } e.target.value=""; };
+  const onf=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; try{ const out=await cropDialog(f); if(out){ foto=out; paint(); } }catch(err){ toast("No pude abrir la foto"); } };
   cam.onchange=onf; gal.onchange=onf;
   const qb=el("button","btn small","Quitar foto"); qb.onclick=()=>{ foto=""; paint(); };
   const btns=el("div","row"); btns.append(lc,lg,qb); ph.append(prev,btns); c.append(ph);
@@ -1689,7 +1889,8 @@ async function openMatch(id, given){
   const opts=el("div","row");
   const who=el("button","btn small","¿Quién empieza?"); who.onclick=()=>pickStarter(mt, grid);
   const lessL=el("label","toggle"); const less=el("input"); less.type="checkbox"; less.checked=!!mt.menos; less.onchange=()=>{ mt.menos=less.checked; saveMatchSoon(mt); paintTotals(); }; lessL.append(less, el("span",null,"Gana quien tiene menos puntos"));
-  opts.append(who, lessL); head.append(opts);
+  const tmb=el("button","btn small","Temporizador"); tmb.onclick=()=>toggleTimer(mt, grid, head);
+  opts.append(who, tmb, lessL); head.append(opts);
   box.append(head);
   const wrap=el("div","sheetwrap"); const grid=el("table","sheet"); wrap.append(grid); box.append(wrap);
   const thead=el("thead"); const hr=el("tr"); hr.append(el("th",null,"Ronda"));
@@ -1725,10 +1926,57 @@ async function openMatch(id, given){
     podium.append(ol);
     const again=el("button","btn primary block","Otra partida con estos jugadores"); again.onclick=()=>newMatchDialog({jugadores:mt.jugadores.slice()});
     const same=el("button","btn small","Otra a "+mt.juego); same.onclick=()=>newMatchDialog({juego:mt.juego, jugadores:mt.jugadores.slice()});
-    podium.append(again, same); fin.textContent="Partida terminada"; }
+    const shr=el("button","btn small","Compartir por WhatsApp"); shr.onclick=()=>shareMatch(mt, shr);
+    podium.append(again, same, shr); fin.textContent="Partida terminada"; }
   end.append(podium, fin); const r2=el("div","row"); r2.append(back, el("span","spacer"), delm); end.append(r2); box.append(end);
   if(mt.terminada) showPodium();
 }
+
+/* ---------- temporizador de turno (opcional) ---------- */
+let timer=null;
+function beep(){ try{ const ac=new (window.AudioContext||window.webkitAudioContext)(); [0,0.25,0.5].forEach(t=>{ const o=ac.createOscillator(), gn=ac.createGain(); o.frequency.value=880; o.connect(gn); gn.connect(ac.destination); gn.gain.setValueAtTime(0.25, ac.currentTime+t); gn.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+t+0.2); o.start(ac.currentTime+t); o.stop(ac.currentTime+t+0.22); }); }catch(e){} try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(e){} }
+function toggleTimer(mt, grid, head){
+  const old=head.querySelector(".timerbox"); if(old){ clearInterval(timer); timer=null; old.remove(); grid.querySelectorAll("thead th").forEach(t=>t.classList.remove("turn")); return; }
+  const tb=el("div","timerbox"); head.append(tb);
+  let secs=Number(lsGet("ml_timer_secs"))||60, left=secs, turn=0, run=false;
+  const chips=el("div","chips"); [30,60,90,120,180].forEach(s=>{ const b=el("button","chip", {30:"30 s",60:"1 min",90:"1 min 30",120:"2 min",180:"3 min"}[s]); b.setAttribute("aria-pressed", s===secs); b.onclick=()=>{ secs=s; left=s; lsSet("ml_timer_secs",s); chips.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===b)); paint(); }; chips.append(b); });
+  const big=el("div","timebig"); big.setAttribute("role","timer"); const who=el("p","note");
+  const row=el("div","row"); const play=el("button","btn primary","Empezar"); const next=el("button","btn","Siguiente jugador"); row.append(play,next);
+  tb.append(chips, big, who, row);
+  function mark(){ const ths=[...grid.querySelectorAll("thead th[data-pid]")]; ths.forEach((t,i)=>t.classList.toggle("turn", i===turn)); who.textContent="Turno de "+playerById(mt.jugadores[turn]).nombre; }
+  function paint(){ const m=Math.floor(Math.max(0,left)/60), s=Math.max(0,left)%60; big.textContent=m+":"+String(s).padStart(2,"0"); big.classList.toggle("low", left<=10); mark(); }
+  function tick(){ left--; paint(); if(left===0){ beep(); } if(left<=0){ clearInterval(timer); timer=null; run=false; play.textContent="Otra vez"; } }
+  play.onclick=()=>{ if(run){ clearInterval(timer); timer=null; run=false; play.textContent="Seguir"; return; } if(left<=0) left=secs; run=true; play.textContent="Pausar"; clearInterval(timer); timer=setInterval(tick,1000); };
+  next.onclick=()=>{ turn=(turn+1)%mt.jugadores.length; left=secs; paint(); if(!run){ play.click(); } else { clearInterval(timer); timer=setInterval(tick,1000); } };
+  paint();
+}
+
+/* ---------- compartir con gracia ---------- */
+async function funnyLine(prompt){
+  try{ const r=await sample([{role:"user",content:prompt}],{cache:false}); return (r.text||"").trim().replace(/^["«]|["»]$/g,""); }catch(e){ return ""; }
+}
+function standingsText(m){ const r=ranking(m); return r.idx.map(i=>(r.pos[i]===1?"🏆 ":r.pos[i]+"º ")+playerById(m.jugadores[i]).nombre+": "+r.t[i]).join("\n"); }
+async function shareMatch(m, btn){
+  if(!hasScores(m)) return toast("Apunta algún punto primero");
+  btn.disabled=true; const prevTxt=btn.textContent; btn.textContent="Preparando…";
+  const r=ranking(m); const win=r.idx.filter(i=>r.pos[i]===1).map(i=>playerById(m.jugadores[i]).nombre);
+  const line=await funnyLine("Escribe UNA frase corta y graciosa, en español de España, para mandar por WhatsApp a un grupo de amigos, sobre quién ha ganado una partida de «"+m.juego+"». Haz un guiño al tema o a la mecánica de ese juego (por ejemplo, en un juego de mafia: «Sheyla se ha convertido en el Padrino más temido del día»; en uno que suena «Ding!»: «Bryan parece un teléfono con tanto Ding! Ding! Ding!»). Ganador: "+win.join(" y ")+". Clasificación:\n"+standingsText(m)+"\nSin hashtags, sin comillas, una o dos frases como mucho, de buen rollo.");
+  const text="🎲 "+m.juego+"\n📅 "+dayLabel(m.dia).replace(" (hoy)","")+"\n\n"+(line? line+"\n\n" : "")+standingsText(m)+"\n\nApuntado con Mesa Lista";
+  btn.disabled=false; btn.textContent=prevTxt;
+  if(!(await MLShare("Partida de "+m.juego, text))) copy(text);
+}
+async function shareSession(list, day, btn){
+  const ms=list.filter(hasScores); if(!ms.length) return toast("Todavía no hay puntos en esta sesión");
+  btn.disabled=true; const prevTxt=btn.textContent; btn.textContent="Preparando…";
+  const wins={}; ms.forEach(m=>{ const r=ranking(m); r.idx.filter(i=>r.pos[i]===1).forEach(i=>{ const n=playerById(m.jugadores[i]).nombre; wins[n]=(wins[n]||0)+1; }); });
+  const top=Object.entries(wins).sort((a,b)=>b[1]-a[1]);
+  const resumen=ms.slice().reverse().map(m=>{ const r=ranking(m); return "• "+m.juego+": gana "+r.idx.filter(i=>r.pos[i]===1).map(i=>playerById(m.jugadores[i]).nombre).join(" y ")+" ("+r.t[r.idx[0]]+")"; }).join("\n");
+  const line=await funnyLine("Escribe UNA o dos frases cortas y graciosas, en español de España, para el grupo de WhatsApp de unos amigos que han pasado la tarde jugando a juegos de mesa. Haz guiños a los juegos concretos que han jugado y corona al que más ha ganado. Ejemplos de tono: «Sheyla se ha convertido en el Padrino más famoso del día», «Bryan parece un teléfono con tanto Ding! Ding! Ding! Es el que más partidas ha ganado». Partidas de hoy:\n"+resumen+"\nVictorias: "+top.map(([n,w])=>n+" "+w).join(", ")+"\nSin hashtags ni comillas.");
+  const text="🎲 "+dayLabel(day).replace(" (hoy)","")+"\n\n"+(line? line+"\n\n" : "")+resumen+"\n\n🏆 "+top.map(([n,w])=>n+" ("+w+")").join(", ")+"\n\nApuntado con Mesa Lista";
+  btn.disabled=false; btn.textContent=prevTxt;
+  if(!(await MLShare("Sesión de juegos", text))) copy(text);
+}
+
 function pickStarter(mt, grid){
   const n=mt.jugadores.length; if(!n) return; const k=Math.floor(Math.random()*n); const p=playerById(mt.jugadores[k]);
   const ths=[...grid.querySelectorAll("thead th[data-pid]")]; ths.forEach(t=>t.classList.remove("starter")); if(ths[k]) ths[k].classList.add("starter");
@@ -1757,6 +2005,16 @@ function openSettings(first){
     catch(e){ st.textContent=(e&&e.message)||"No he podido comprobar la clave."; }
     save.disabled=false; };
   row.append(close, el("span","spacer"), save); c.append(row);
+  // plan de Gemini
+  const gp=el("div","stack"); gp.style.borderTop="2px solid var(--line)"; gp.style.paddingTop="12px";
+  gp.append(el("b",null,"Plan de Gemini"), el("p","note","Si activas la facturación de tu clave de Gemini en Google AI Studio (aistudio.google.com, apartado de facturación), marca «De pago»: la colección se prepara mucho más rápido y puedes usar el modelo más listo. La suscripción de la app Gemini no cuenta: es la facturación de la clave."));
+  const planRow=el("div","seg two"); const pf=el("button",null,"Gratis"), pp=el("button",null,"De pago"); planRow.append(pf,pp); gp.append(planRow);
+  const qRow=el("div","chips"); const q1=el("button","chip","Rápido (Flash)"), q2=el("button","chip","Máxima calidad (Pro)"); qRow.append(q1,q2);
+  const qLab=el("p","note","Modelo para las explicaciones:"); gp.append(qLab,qRow);
+  function paintPlan(){ const cfg=MLAjustes.get(); const paid=!!cfg.pago; pf.setAttribute("aria-pressed",!paid); pp.setAttribute("aria-pressed",paid); qLab.classList.toggle("hidden",!paid); qRow.classList.toggle("hidden",!paid); q1.setAttribute("aria-pressed", cfg.calidad!=="pro"); q2.setAttribute("aria-pressed", cfg.calidad==="pro"); }
+  pf.onclick=()=>{ MLAjustes.set({pago:false, calidad:"flash"}); paintPlan(); }; pp.onclick=()=>{ MLAjustes.set({pago:true}); paintPlan(); toast("Plan de pago activado"); };
+  q1.onclick=()=>{ MLAjustes.set({calidad:"flash"}); paintPlan(); }; q2.onclick=()=>{ MLAjustes.set({calidad:"pro"}); paintPlan(); };
+  paintPlan(); c.append(gp);
   // BGG
   const bgg=el("div","stack"); bgg.style.borderTop="2px solid var(--line)"; bgg.style.paddingTop="12px";
   bgg.append(el("b",null,"BoardGameGeek (opcional)"), el("p","note","Si BGG te ha dado un token de su API oficial (boardgamegeek.com/applications), pégalo aquí. La app lo usará para tu colección, portadas y datos de los juegos."));

@@ -342,6 +342,9 @@ select#rate { width: auto; min-height: 44px; padding: 0 var(--space-sm); }
 .rank li.first { background: var(--grain), var(--color-accent); }
 .rank .rp { width: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .titlerow2 { display: flex; gap: var(--space-sm); align-items: center; }
+.titlerow2 .av, .matchrow .av, .namesug .av { display: grid; place-items: center; color: var(--on-accent); font-weight: 600; flex: none; }
+.matchrow .av, .matchrow .thumbcover { width: 44px; height: 44px; border-radius: 10px; font-size: var(--text-lg); }
+.stt tbody th { white-space: nowrap; }
 .titlerow2 .av, .titlerow2 .thumbcover { width: 56px; height: 56px; border-radius: 12px; font-size: var(--text-xl); }
 .toggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--color-accent-2); }
@@ -364,6 +367,41 @@ select#rate { width: auto; min-height: 44px; padding: 0 var(--space-sm); }
 .endcard { margin-top: var(--space-lg); }
 .podium > * + * { margin-top: var(--space-sm); }
 .starterbox { text-align: center; display: grid; justify-items: center; gap: var(--space-md); }
+
+.cropstage { position: relative; width: 280px; height: 280px; margin: var(--space-sm) auto; border-radius: var(--radius-stock); overflow: hidden; background: var(--color-ink); touch-action: none; }
+.cropcv { width: 280px; height: 280px; display: block; cursor: grab; touch-action: none; }
+.cropstage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at center, transparent 0 136px, var(--scrim) 137px); box-shadow: inset 0 0 0 2px var(--color-card); }
+.range { width: 100%; accent-color: var(--color-accent-2); min-height: 44px; }
+.modal.top { z-index: calc(var(--z-modal) + 1); }
+
+.expbox { padding: var(--space-sm) var(--space-2xs) var(--space-md); border-top: 1px solid var(--color-rule); }
+.expbox h3 { font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
+.expbox .note { margin-top: var(--space-xs); }
+.expbox .chips { margin-top: var(--space-2xs); }
+.quizopts { display: grid; gap: var(--space-xs); }
+.quizopt { min-height: 52px; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-input); border: 1px solid var(--color-muted); background: var(--color-card); color: var(--color-ink); text-align: left; font-weight: 600; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-snap); }
+.quizopt:hover:not(:disabled) { background: var(--color-paper-2); }
+.quizopt.right { background: var(--green-soft); border-color: var(--color-mint-deep); }
+.quizopt.wrong { background: var(--red-soft); border-color: var(--color-error); }
+.quizopt:disabled { cursor: default; color: var(--color-ink); }
+.hfbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+.modal.hf { place-items: end center; background: transparent; pointer-events: none; }
+.modal.hf .card { pointer-events: auto; }
+
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: var(--space-sm); }
+.sttwrap { overflow-x: auto; }
+.stt { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.stt th, .stt td { padding: var(--space-xs) var(--space-2xs); text-align: left; border-bottom: 1px solid var(--color-rule); vertical-align: middle; }
+.stt thead th { color: var(--color-muted); font-weight: 600; }
+.stt tbody th { font-weight: 600; }
+.stt tbody th .pav { display: inline-grid; vertical-align: middle; margin-right: var(--space-xs); }
+.stt td.fav { color: var(--color-ink-2); }
+.timerbox { border-top: 1px solid var(--color-rule); padding-top: var(--space-sm); }
+.timerbox > * + * { margin-top: var(--space-sm); }
+.timebig { font-size: var(--text-3xl); font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; padding: var(--space-sm); border-radius: var(--radius-stock); background: var(--grain), var(--color-paper-2); }
+.timebig.low { background: var(--grain), var(--color-accent-3); }
+.sheet thead th.turn span { background: color-mix(in oklab, var(--color-accent) 70%, transparent); border-radius: 6px; padding-inline: var(--space-2xs); }
+.session .row h3 { margin-bottom: 0; }
 
 /* ---------- dialogs and toasts ---------- */
 .modal { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: end center; padding: var(--space-sm); background: var(--scrim); }
