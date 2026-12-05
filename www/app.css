@@ -408,6 +408,7 @@ select#rate { width: auto; min-height: 44px; padding: 0 var(--space-sm); }
 .expbox h3 { font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
 .expbox .note { margin-top: var(--space-xs); }
 .expbox .chips { margin-top: var(--space-2xs); }
+.savedrules:empty { display: none; }
 .quizopts { display: grid; gap: var(--space-xs); }
 .quizopt { min-height: 52px; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-input); border: 1px solid var(--color-muted); background: var(--color-card); color: var(--color-ink); text-align: left; font-weight: 600; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-snap); }
 .quizopt:hover:not(:disabled) { background: var(--color-paper-2); }

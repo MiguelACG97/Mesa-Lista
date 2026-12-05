@@ -457,14 +457,14 @@ const MESA_SCHEMA = `{
 let rulesCache=null, lastRulesUsed=null;
 function slug(s){ return norm(s).replace(/ /g,"-").slice(0,80)||("juego-"+Date.now()); }
 const rulesInflight=new Map();
-function searchRules(name){
+function searchRules(name, contexto){
   const k=norm(name); if(rulesInflight.has(k)) return rulesInflight.get(k);
-  const p=searchRulesInner(name).finally(()=>rulesInflight.delete(k)); rulesInflight.set(k,p); return p;
+  const p=searchRulesInner(name, contexto).finally(()=>rulesInflight.delete(k)); rulesInflight.set(k,p); return p;
 }
-async function searchRulesInner(name){
+async function searchRulesInner(name, contexto){
   const yaHay=await findRules(name); if(yaHay) return yaHay;
   const cj=findGame(name); const orig = cj? cj.nombre : "";
-  const prompt="Busca en internet el REGLAMENTO OFICIAL del juego de mesa «"+name+"»"+(orig&&orig!==name? " (nombre original: «"+orig+"»)":"")+(cj&&cj.bggId? " (BoardGameGeek id "+cj.bggId+")":"")+
+  const prompt="Busca en internet el REGLAMENTO OFICIAL del juego de mesa «"+name+"»"+(contexto? " ("+contexto+")":"")+(orig&&orig!==name? " (nombre original: «"+orig+"»)":"")+(cj&&cj.bggId? " (BoardGameGeek id "+cj.bggId+")":"")+
     ". Prioriza, por este orden: el PDF o la web de reglas de la editorial (mejor la edición en español), la página de archivos y foros de BoardGameGeek, y las FAQ o erratas oficiales. "+
     "Con lo que encuentres, escribe en español un reglamento COMPLETO y FIEL, con estos apartados: Edición consultada; Objetivo; Componentes; Preparación (incluyendo cambios según el número de jugadores); Desarrollo del turno; Acciones y cartas especiales; Fin de la partida; Puntuación y desempates; Variantes oficiales; Aclaraciones y FAQ oficiales. "+
     "No inventes nada: si un punto no aparece en las fuentes, escribe «No encontrado en las fuentes». Si no encuentras el reglamento de este juego en concreto, responde solo: NO_ENCONTRADO.";
@@ -1752,14 +1752,36 @@ function expansionsBlock(g){
     const look=el("button","btn small", found? "Buscar otra vez" : "Buscar expansiones");
     look.onclick=async()=>{ look.disabled=true; look.textContent="Buscando…"; try{ paint(await searchExpansions(title)); }catch(e){ look.disabled=false; look.textContent="No he podido buscar. Probar otra vez"; } };
     row.append(go, look); body.append(row);
-    function upd(){ const prev=arr((g._meta||{}).expansiones).slice().sort().join("|"); const now=[...chosen].sort().join("|"); go.disabled = now===prev; go.textContent = chosen.size? "Explicar con "+chosen.size+(chosen.size===1?" expansión":" expansiones") : (prev? "Quitar las expansiones" : "Añadir a la explicación"); }
+    const saved=el("p","note savedrules"); body.insertBefore(saved, row);
+    let savedMap={};
+    async function upd(){ const prev=arr((g._meta||{}).expansiones).slice().sort().join("|"); const names=[...chosen]; const now=names.slice().sort().join("|");
+      go.disabled = now===prev;
+      const ready = now!==prev ? !!(await getVariant(title, names)) : false;
+      go.textContent = !chosen.size ? (prev? (ready? "Volver al juego base (al momento)" : "Quitar las expansiones") : "Añadir a la explicación")
+        : (ready? "Ver con "+chosen.size+(chosen.size===1?" expansión":" expansiones")+" (al momento)" : "Explicar con "+chosen.size+(chosen.size===1?" expansión":" expansiones"));
+      const nuevas=names.filter(n=>!savedMap[n]);
+      saved.textContent = !names.length ? "" : ready ? "Esta combinación ya está preparada: no gasta nada." : (nuevas.length? "Buscaré las reglas de: "+nuevas.join(", ")+"."+(nuevas.length<names.length? " Las demás ya están guardadas." : "") : "Las reglas de todas ya están guardadas: solo se rehace la explicación.");
+      body.querySelectorAll(".chip").forEach(b=>{ const n=b.dataset.n; b.classList.toggle("has", !!savedMap[n]); });
+    }
+    body.querySelectorAll(".chip").forEach(b=>{ b.dataset.n=b.textContent; });
+    rulesSaved([...body.querySelectorAll(".chip")].map(b=>b.dataset.n)).then(m=>{ savedMap=m; upd(); });
     upd();
   }
   knownExpansions(title).then(f=>paint(f));
   return s;
 }
+function hashStr(s){ let h1=5381; for(const ch of s) h1=((h1*33)^ch.charCodeAt(0))>>>0; return h1.toString(36); }
+function variantKey(title, names){ return slug(title).slice(0,60)+"__"+(names.length? hashStr(names.map(norm).sort().join("|")) : "base"); }
+async function getVariant(title, names){ try{ const s=await db.collection("variantes").doc(variantKey(title,names)).get(); return s.exists? JSON.parse(s.data().datos) : null; }catch(e){ return null; } }
+async function putVariant(title, names, g){ try{ await db.collection("variantes").doc(variantKey(title,names)).set({titulo:title, expansiones:names, creado:Date.now(), datos:JSON.stringify(g).slice(0,240000)}); }catch(e){} }
+async function rulesSaved(names){ const out={}; for(const n of names){ out[n]=!!(await findRules(n).catch(()=>null)); } return out; }
 async function applyExpansions(g, names){
-  const title=str(g.titulo); stopTts(); show("#vLoad"); startLoadingMsgs();
+  const title=str(g.titulo); stopTts();
+  // la versión actual se guarda para volver a ella sin gastar
+  await putVariant(title, arr((g._meta||{}).expansiones), g);
+  const ya=await getVariant(title, names);
+  if(ya){ state.game=ya; state.docId=null; state.chat=[]; renderResult(); show("#vRes"); saveGame(); toast(names.length? "Ya la tenías: abierta al momento" : "Juego base, sin expansiones"); return; }
+  show("#vLoad"); startLoadingMsgs();
   try{
     let base=g._fuenteTexto; if(!base){ const off=await findRules(title).catch(()=>null); base= off&&off.texto? String(off.texto) : str(g.referencia); }
     let text="REGLAS DEL JUEGO BASE («"+title+"»):\n"+base.slice(0,50000);
@@ -1767,7 +1789,8 @@ async function applyExpansions(g, names){
     for(const n of names){
       $("#loadTitle").textContent="Buscando las reglas de «"+n+"»…";
       let off=await findRules(n).catch(()=>null);
-      if(!off) off=await searchRules(n+" (expansión de "+title+")").catch(()=>null);
+      if(off) $("#loadTitle").textContent="Reglas de «"+n+"» ya guardadas";
+      else off=await searchRules(n, "expansión de «"+title+"»").catch(()=>null);
       if(off && off.texto){ text+="\n\n### EXPANSIÓN «"+n+"»:\n"+String(off.texto).slice(0,20000); arr(off.fuentes).slice(0,3).forEach(f=>fuentes.push(f)); }
       else text+="\n\n### EXPANSIÓN «"+n+"»: no se encontró el reglamento; usa lo que sepas y avísalo en dudas_manual.";
     }
@@ -1776,6 +1799,7 @@ async function applyExpansions(g, names){
     const est=(g._meta||{}).estilo||"rapida";
     const g2=await askGame({name:title, text, images:[], style:est, players:(g._meta||{}).jugadoresMesa||"", notes});
     g2.titulo=title; g2._meta=Object.assign({}, g._meta||{}, {expansiones:names, creado:Date.now()}); g2._fuenteTexto=text.slice(0,60000); g2._fuentesReglas=fuentes.slice(0,10);
+    await putVariant(title, names, g2);
     state.game=g2; state.docId=null; state.chat=[]; renderResult(); show("#vRes"); saveGame();
   }catch(e){ console.error(e); state.game=g; show("#vRes"); toast(e&&e.code==="rate_limited"? "Límite de Gemini: espera un minuto" : "No he podido añadir las expansiones"); }
   finally{ stopLoadingMsgs(); $("#loadTitle").textContent="Leyendo el manual…"; }
