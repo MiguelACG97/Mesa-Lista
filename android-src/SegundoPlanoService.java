@@ -59,8 +59,14 @@ public class SegundoPlanoService extends Service {
         String titulo = intent != null && intent.getStringExtra("titulo") != null ? intent.getStringExtra("titulo") : "Preparando tu colección";
         String texto = intent != null && intent.getStringExtra("texto") != null ? intent.getStringExtra("texto") : "Sigo aunque bloquees el móvil.";
         Notification n = nota(this, titulo, texto, 0, 0);
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(ID, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(ID, n);
+        } catch (Exception e) {
+            // si Android no deja el servicio en primer plano, seguimos sin él (la app sigue preparando mientras esté abierta)
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (wakeLock == null) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MesaLista:preparar");

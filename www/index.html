@@ -1419,7 +1419,10 @@ function renderCol(){
     if(tags.childNodes.length) bd.append(tags);
     c.onclick=()=>{ if(j.explicadoId) openExplained(j.explicadoId, j.nombre); else openGameModal(j); };
     const ed=el("button","gedit","Editar"); ed.type="button"; ed.setAttribute("aria-label","Editar "+j.nombre); ed.onclick=e=>{ e.stopPropagation(); openGameModal(j); };
-    const w=el("div","gwrap"); w.append(c, ed);
+    const hf=el("button","gfav"); hf.type="button"; hf.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+    const pf=()=>{ hf.setAttribute("aria-pressed", !!j.fav); hf.setAttribute("aria-label", (j.fav? "Quitar de favoritos " : "Marcar como favorito ")+j.nombre); }; pf();
+    hf.onclick=e=>{ e.stopPropagation(); j.fav=!j.fav; pf(); favCambiado(j); if(!j.fav) toast("Quitado de favoritos"); else if(j.explicadoId) toast("Favorito: ya estaba preparado"); };
+    const w=el("div","gwrap"); w.append(c, ed, hf);
     grid.append(w);
   });
   updateAddColBtn();
@@ -1471,7 +1474,7 @@ $("#btnAddOne").onclick=()=>openGameModal(null);
 $("#btnScoreHere").onclick=()=>newMatchDialog({juego:str(state.game.titulo)});
 $("#btnQuiz").onclick=()=>openQuiz(state.game);
 $("#btnHands").onclick=()=>handsFree(state.game);
-$("#btnPrep").onclick=()=>prepareCollection();
+$("#btnPrep").onclick=()=>{ if(!prep.running && prep.reintentar){ prep.reintentar.forEach(j=>{ delete j.prep; delete j.prepErr; }); colSave(); } prepareCollection(); };
 function explainFromCol(name){
   show("#vHome"); $("#gName").value=name;
   toast("Sube el manual, o elige «Solo nombre»");
@@ -1534,10 +1537,12 @@ function paintModo(){ const m=prepModo(); $("#prepModo").querySelectorAll("butto
 $("#prepModo").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; lsSet("ml_prep_modo", b.dataset.m); paintModo(); prepPaint(); });
 /* favoritos: si marcas uno sin explicar, entra en la cola */
 function favCambiado(j){
+  if(j.fav && !j.explicadoId && j.prep){ delete j.prep; delete j.prepErr; } // al marcarlo favorito vuelve a la cola aunque antes fallara o lo quitaras
   colSave(); prepPaint();
-  if(j.fav && !j.explicadoId && !["omitido"].includes(j.prep) && MLAjustes.get().key){
+  if(j.fav && !j.explicadoId && !j.expansion && MLAjustes.get().key){
     if(prep.running) toast("Añadido a la cola: va antes que los demás");
     else if(prepModo()==="fav"){ toast("Lo preparo ya, que es favorito"); prepareCollection(); }
+    else toast("Favorito: irá el primero de la cola");
   }
 }
 async function paintBateria(){ const b=$("#btnBateria"); if(!b || !window.MLFondo) return; const e=await MLFondo.estado(); b.classList.toggle("hidden", !e || e.sinLimiteBateria); }
@@ -1548,9 +1553,15 @@ function prepPaint(msg){
   bar.style.transform="scaleX("+(base.length? (hechos/base.length).toFixed(3):0)+")";
   st.textContent = msg || (hechos+" de "+base.length+" juegos preparados"+(prepTodo().length? "" : ". Todo listo."));
   const fav=prepModo()==="fav", pend=prepTodo().length; paintModo();
-  b.textContent = prep.running? "Pausar" : fav? (pend? "Preparar mis favoritos ("+pend+")" : "Favoritos listos") : (hechos? "Seguir preparando" : "Preparar mi colección");
-  if(!msg && fav && !pend && !prep.running) st.textContent=hechos+" de "+base.length+" juegos preparados. Tus favoritos ya están listos.";
-  b.disabled = !prep.running && !prepTodo().length;
+  const favs=base.filter(j=>j.fav), favSin=favs.filter(j=>!j.explicadoId), favBloq=favSin.filter(j=>["error","sin_reglamento"].includes(j.prep));
+  prep.reintentar = fav && !pend && favBloq.length ? favBloq : null;
+  b.textContent = prep.running? "Pausar" : fav? (pend? "Preparar mis favoritos ("+pend+")" : prep.reintentar? "Reintentar mis favoritos ("+favBloq.length+")" : !favs.length? "Marca algún favorito" : "Favoritos listos") : (hechos? "Seguir preparando" : "Preparar mi colección");
+  if(!msg && fav && !pend && !prep.running){
+    st.textContent = !favs.length? "Aún no tienes favoritos. Toca el corazón de un juego aquí abajo o en su explicación y entra solo en la cola."
+      : prep.reintentar? favBloq.length+(favBloq.length===1?" favorito no se pudo preparar":" favoritos no se pudieron preparar")+" la otra vez ("+favBloq.map(j=>j.nombre).slice(0,3).join(", ")+(favBloq.length>3?"…":"")+"). Pulsa para intentarlo otra vez."
+      : favs.length+(favs.length===1?" favorito, ya preparado.":" favoritos, todos preparados.");
+  }
+  b.disabled = !prep.running && !prepTodo().length && !prep.reintentar;
   renderQueue();
 }
 async function saveExplanationFor(j, g){

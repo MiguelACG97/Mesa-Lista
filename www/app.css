@@ -543,3 +543,9 @@ body.noscroll { overflow: hidden; }
 
 /* cartas de ayuda */
 .cartaprev canvas { width: 100%; height: auto; border-radius: var(--radius-card); background: var(--color-card); filter: var(--shadow-paper); }
+
+.gfav { position: absolute; top: var(--space-2xs); left: var(--space-2xs); width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-muted); cursor: pointer; filter: var(--shadow-paper); transition: background-color var(--dur-micro) var(--ease-snap), color var(--dur-micro) var(--ease-snap); }
+.gfav .ico { width: 20px; height: 20px; }
+.gfav[aria-pressed="true"] { color: var(--color-accent-ink); background: var(--color-accent); }
+.gfav[aria-pressed="true"] .ico path { fill: currentColor; }
+.gfav:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
