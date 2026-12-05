@@ -3,7 +3,9 @@ import re, shutil, os, sys
 root = sys.argv[1] if len(sys.argv) > 1 else "android"
 man = os.path.join(root, "app/src/main/AndroidManifest.xml")
 m = open(man, encoding="utf8").read()
-perms = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
+perms = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS",
+         "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_DATA_SYNC", "android.permission.WAKE_LOCK",
+         "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "android.permission.ACCESS_WIFI_STATE"]
 for p in perms:
     if p not in m:
         m = m.replace('<uses-permission android:name="android.permission.INTERNET" />',
@@ -44,9 +46,18 @@ if "android.intent.action.SEND" not in m:
     i = m.index("android.intent.category.LAUNCHER")
     j = m.index("</intent-filter>", i) + len("</intent-filter>")
     m = m[:j] + filtros + m[j:]
+# servicio para seguir preparando con el móvil bloqueado
+if "SegundoPlanoService" not in m:
+    m = m.replace("</application>", """    <service android:name=".SegundoPlanoService" android:exported="false" android:foregroundServiceType="dataSync" />
+    </application>""", 1)
 if 'android:hardwareAccelerated' not in m:
     m = m.replace('<application', '<application\n        android:hardwareAccelerated="true"', 1)
 open(man, "w", encoding="utf8").write(m)
+# código nativo propio (plugin SegundoPlano y MainActivity que lo registra)
+jdir = os.path.join(root, "app/src/main/java/com/miguelacg/mesalista")
+os.makedirs(jdir, exist_ok=True)
+for f in os.listdir("android-src"):
+    shutil.copy(os.path.join("android-src", f), os.path.join(jdir, f))
 res = os.path.join(root, "app/src/main/res")
 for d in os.listdir("android-res"):
     os.makedirs(os.path.join(res, d), exist_ok=True)

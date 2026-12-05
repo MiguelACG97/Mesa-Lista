@@ -420,6 +420,16 @@ window.MLUpdate = {
   abrir(){ if(P.Browser) return P.Browser.open({url:this.url}).catch(()=>window.open(this.url,"_system")); window.open(this.url,"_blank"); }
 };
 
+/* trabajar en segundo plano (servicio de Android con notificación) */
+window.MLFondo = {
+  iniciar(titulo, texto){ if(P.SegundoPlano) P.SegundoPlano.iniciar({titulo, texto}).catch(e=>console.warn("fondo", e)); },
+  actualizar(titulo, texto, hecho, total){ if(P.SegundoPlano) P.SegundoPlano.actualizar({titulo, texto, hecho:hecho||0, total:total||0}).catch(()=>{}); },
+  parar(){ if(P.SegundoPlano) P.SegundoPlano.parar().catch(()=>{}); },
+  avisar(titulo, texto){ if(P.SegundoPlano) P.SegundoPlano.avisar({titulo, texto}).catch(()=>{}); },
+  async estado(){ if(!P.SegundoPlano) return null; try{ return await P.SegundoPlano.estado(); }catch(e){ return null; } },
+  pedirBateria(){ return P.SegundoPlano ? P.SegundoPlano.pedirBateria().catch(()=>{}) : Promise.resolve(); }
+};
+
 /* ---------------- recibir archivos compartidos (Compartir → Mesa Lista) ---------------- */
 window._mlShared = [];
 if(P.CapacitorShareTarget){
@@ -441,7 +451,7 @@ if(P.CapacitorShareTarget){
 
 /* ---------------- botón atrás de Android ---------------- */
 if(P.App && P.App.addListener){ P.App.addListener("backButton", ()=>{ const m=document.querySelector(".modal:not(.hidden)"); if(m){ if(m.id) m.classList.add("hidden"); else m.remove(); return; }
-  const home=document.querySelector("#vHome"); if(home && home.classList.contains("hidden")){ document.querySelector("#goHome").click(); } else if(P.App.exitApp) P.App.exitApp(); }); }
+  const home=document.querySelector("#vHome"); if(home && home.classList.contains("hidden")){ document.querySelector("#goHome").click(); } else if(window.MLPrepActiva && window.MLPrepActiva() && P.App.minimizeApp) P.App.minimizeApp(); else if(P.App.exitApp) P.App.exitApp(); }); }
 
 /* ---------------- punto de entrada compatible ---------------- */
 const caps = { sample, tts: makeTts(), dictation: makeDict(), db, user };

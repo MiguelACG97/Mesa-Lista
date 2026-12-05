@@ -41,10 +41,16 @@
     </section>
     <section class="card stack" id="prepCard">
       <h3>Explicaciones al instante</h3>
-      <p class="note">Busco el reglamento oficial de cada juego de tu colección y dejo preparada su explicación rápida. Así, al hacer la foto a una caja que ya tienes, se abre al momento. Deja la app abierta mientras trabaja; si la cierras, sigo la próxima vez.</p>
+      <p class="note">Busco el reglamento oficial de cada juego de tu colección y dejo preparada su explicación rápida. Así, al hacer la foto a una caja que ya tienes, se abre al momento. Tus favoritos van primero.</p>
       <div class="bar prep" aria-hidden="true"><div id="prepBar"></div></div>
       <p id="prepState" class="note" role="status"></p>
+      <div class="seg" role="group" id="prepModo" aria-label="Qué juegos preparar">
+        <button data-m="fav" aria-pressed="true">Solo favoritos</button>
+        <button data-m="todo" aria-pressed="false">Toda la colección</button>
+      </div>
       <button class="btn primary" id="btnPrep">Preparar mi colección</button>
+      <p class="note" id="prepFondo">Sigue preparando aunque bloquees el móvil o uses otras apps. Solo se para si la cierras deslizándola desde recientes.</p>
+      <button class="btn small hidden" id="btnBateria">Quitar el límite de batería</button>
       <p class="note" id="usoHoy"></p>
       <details class="opts" id="queueBox">
         <summary><span>Ver la cola<small id="queueSum"></small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -649,7 +655,7 @@ function renderResult(){
     row.querySelectorAll("img, .headbtns").forEach(x=>x.remove()); if(hasImg(cj)) row.append(coverImg(cj));
     const hb=el("div","headbtns");
     const fav=el("button","iconbtn2"); const isFav=!!(cj&&cj.fav); fav.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>'; fav.setAttribute("aria-label", isFav? "Quitar de favoritos":"Añadir a favoritos"); fav.setAttribute("aria-pressed", isFav);
-    fav.onclick=()=>{ const j=findGame(str(g.titulo)); if(!j){ toast("Añádelo antes a tu colección"); return; } j.fav=!j.fav; colSave(); fav.setAttribute("aria-pressed", j.fav); toast(j.fav? "Añadido a favoritos":"Quitado de favoritos"); };
+    fav.onclick=()=>{ const j=findGame(str(g.titulo)); if(!j){ toast("Añádelo antes a tu colección"); return; } j.fav=!j.fav; favCambiado(j); fav.setAttribute("aria-pressed", j.fav); toast(j.fav? "Añadido a favoritos":"Quitado de favoritos"); };
     const sh=el("button","iconbtn2"); sh.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6h14v-6"/></svg>'; sh.setAttribute("aria-label","Compartir la explicación");
     sh.onclick=async()=>{ const t=fullText(); if(!(await MLShare(str(g.titulo), t))) copy(t); };
     hb.append(fav, sh); row.append(hb); }
@@ -1445,7 +1451,7 @@ function openGameModal(j){
     const nm=ni.value.trim(); if(!nm) return toast("Escribe el nombre");
     const vals={nombre:nm, minJ:Number(a.i.value)||null, maxJ:Number(b.i.value)||null, tiempo:Number(t.i.value)||null, notas:nt.value.trim(), fav:fav.checked};
     if(isNew){ if(j._anio) vals.anio=j._anio; const r=addGames([vals]); toast(r.added? "Añadido":"Ya lo tenías"); }
-    else { Object.assign(j, vals); colSave(); toast("Guardado"); }
+    else { const era=!!j.fav; Object.assign(j, vals); colSave(); toast("Guardado"); if(!era && j.fav) favCambiado(j); }
     m.remove();
   };
   row.append(save); c.append(row);
@@ -1484,23 +1490,24 @@ function queueState(j){
   if(j.prep==="sin_reglamento") return "sin";
   if(j.prep==="omitido") return "omitido";
   if(j.prep==="error") return "error";
-  return "cola";
+  if(j.fav) return "colafav";
+  return prepModo()==="fav"? "espera" : "cola";
 }
-const QLABEL={ahora:"Analizando ahora", cola:"En cola", hecho:"Listo", sin:"Sin reglamento en internet", omitido:"Quitado de la cola", error:"Falló dos veces"};
+const QLABEL={ahora:"Analizando ahora", colafav:"Favoritos en cola (van primero)", espera:"En espera: ahora solo preparo favoritos", cola:"En cola", hecho:"Listo", sin:"Sin reglamento en internet", omitido:"Quitado de la cola", error:"Falló dos veces"};
 function renderQueue(){
   const box=$("#queueList"); if(!box) return;
   const u=(window.MLUso? MLUso.hoy() : {busquedas:0, llamadas:0});
   $("#usoHoy").textContent="Hoy llevas "+u.busquedas+(u.busquedas===1?" búsqueda":" búsquedas")+" y "+u.llamadas+(u.llamadas===1?" llamada":" llamadas")+" a Gemini.";
   const base=col.juegos.filter(j=>!j.expansion); const cnt={}; base.forEach(j=>{ const s=queueState(j); cnt[s]=(cnt[s]||0)+1; });
-  $("#queueSum").textContent=(cnt.ahora? "1 analizándose, ":"")+(cnt.cola||0)+" en cola, "+(cnt.hecho||0)+" listos"+((cnt.sin||0)+(cnt.error||0)? ", "+((cnt.sin||0)+(cnt.error||0))+" sin reglamento" : "")+(cnt.omitido? ", "+cnt.omitido+" quitados":"");
+  $("#queueSum").textContent=(cnt.ahora? "1 analizándose, ":"")+(cnt.colafav? cnt.colafav+(cnt.colafav===1?" favorito":" favoritos")+" en cola, ":"")+((cnt.cola||0)+(cnt.espera||0))+" en cola, "+(cnt.hecho||0)+" listos"+((cnt.sin||0)+(cnt.error||0)? ", "+((cnt.sin||0)+(cnt.error||0))+" sin reglamento" : "")+(cnt.omitido? ", "+cnt.omitido+" quitados":"");
   if(!$("#queueBox").open) return;
   box.textContent="";
-  const order=["ahora","cola","error","sin","omitido","hecho"];
+  const order=["ahora","colafav","cola","espera","error","sin","omitido","hecho"];
   order.forEach(st=>{ const list=base.filter(j=>queueState(j)===st); if(!list.length) return;
     box.append(el("h4","qhead",QLABEL[st]+" ("+list.length+")"));
     const ul=el("ul","qlist");
     list.forEach(j=>{ const li=el("li","q-"+st); li.append(smallAv(j.nombre,j), el("span",null,j.nombre));
-      if(st==="cola"){ const b=el("button","btn small","Quitar"); b.onclick=()=>{ j.prep="omitido"; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
+      if(["cola","colafav","espera"].includes(st)){ const b=el("button","btn small","Quitar"); b.onclick=()=>{ j.prep="omitido"; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
       if(["omitido","sin","error"].includes(st)){ const b=el("button","btn small", st==="omitido"? "Volver a la cola" : "Reintentar"); b.onclick=()=>{ delete j.prep; delete j.prepErr; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
       if(st==="sin"){ const b=el("button","btn small","Manual de BGG"); b.onclick=()=>openBggManual(j.nombre); li.append(b); }
       if(st==="ahora") li.append(el("small",null,"…"));
@@ -1511,14 +1518,32 @@ document.addEventListener("toggle", e=>{ if(e.target && e.target.id==="queueBox"
 
 /* ---- preparar la colección por adelantado ---- */
 const prep={running:false, stop:false};
+window.MLPrepActiva=()=>prep.running;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function prepTodo(){ return col.juegos.filter(j=>!j.expansion && !j.explicadoId && !["sin_reglamento","omitido","error"].includes(j.prep)); }
+function prepModo(){ const m=lsGet("ml_prep_modo"); return m==="todo"||m==="fav"? m : (col.juegos.some(j=>j.fav)? "fav" : "todo"); }
+function prepTodo(){ const fav=prepModo()==="fav";
+  return col.juegos.filter(j=>!j.expansion && !j.explicadoId && !["sin_reglamento","omitido","error"].includes(j.prep) && (!fav || j.fav))
+    .sort((a,b)=>(b.fav?1:0)-(a.fav?1:0)); }
+function paintModo(){ const m=prepModo(); $("#prepModo").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===m)); }
+$("#prepModo").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; lsSet("ml_prep_modo", b.dataset.m); paintModo(); prepPaint(); });
+/* favoritos: si marcas uno sin explicar, entra en la cola */
+function favCambiado(j){
+  colSave(); prepPaint();
+  if(j.fav && !j.explicadoId && !["omitido"].includes(j.prep) && MLAjustes.get().key){
+    if(prep.running) toast("Añadido a la cola: va antes que los demás");
+    else if(prepModo()==="fav"){ toast("Lo preparo ya, que es favorito"); prepareCollection(); }
+  }
+}
+async function paintBateria(){ const b=$("#btnBateria"); if(!b || !window.MLFondo) return; const e=await MLFondo.estado(); b.classList.toggle("hidden", !e || e.sinLimiteBateria); }
+$("#btnBateria").onclick=async()=>{ await MLFondo.pedirBateria(); setTimeout(paintBateria, 4000); };
 function prepPaint(msg){
   const base=col.juegos.filter(j=>!j.expansion); const hechos=base.filter(j=>j.explicadoId).length;
   const st=$("#prepState"), b=$("#btnPrep"), bar=$("#prepBar"); if(!st) return;
   bar.style.transform="scaleX("+(base.length? (hechos/base.length).toFixed(3):0)+")";
   st.textContent = msg || (hechos+" de "+base.length+" juegos preparados"+(prepTodo().length? "" : ". Todo listo."));
-  b.textContent = prep.running? "Pausar" : (hechos? "Seguir preparando" : "Preparar mi colección");
+  const fav=prepModo()==="fav", pend=prepTodo().length; paintModo();
+  b.textContent = prep.running? "Pausar" : fav? (pend? "Preparar mis favoritos ("+pend+")" : "Favoritos listos") : (hechos? "Seguir preparando" : "Preparar mi colección");
+  if(!msg && fav && !pend && !prep.running) st.textContent=hechos+" de "+base.length+" juegos preparados. Tus favoritos ya están listos.";
   b.disabled = !prep.running && !prepTodo().length;
   renderQueue();
 }
@@ -1533,11 +1558,22 @@ async function prepareCollection(){
   if(!MLAjustes.get().key){ openSettings(true); return; }
   if(!libRef()){ toast("Espera un segundo y vuelve a pulsar"); return; }
   prep.running=true; prep.stop=false; lsSet("ml_prep_activo", true); prepPaint();
+  const total0=prepTodo().length; let hechosAhora=0;
+  MLFondo.iniciar("Preparando "+(prepModo()==="fav"? "tus favoritos" : "tu colección"), "Sigo aunque bloquees el móvil.");
+  try{ await prepLoop(()=>++hechosAhora, total0); }
+  finally{
+    const quedan=prepTodo().length; MLFondo.parar();
+    if(!prep.stop && !quedan && hechosAhora) MLFondo.avisar(prepModo()==="fav"? "Tus favoritos están listos" : "Tu colección está lista", hechosAhora+(hechosAhora===1?" juego preparado":" juegos preparados")+". Ya se abren al momento.");
+  }
+}
+async function prepLoop(sumar, total0){
   let seguidos429=0;
-  for(const j of prepTodo()){
+  while(true){
     if(prep.stop) break;
-    if(j.explicadoId || ["sin_reglamento","omitido","error"].includes(j.prep)) continue; // ya hecho o quitado de la cola mientras tanto
+    const j=prepTodo()[0]; if(!j) break; // siempre el siguiente: un favorito nuevo se cuela delante
     prep.current=j.id; renderQueue();
+    const totalN=Math.max(total0, prepTodo().length);
+    MLFondo.actualizar(j.fav? "Preparando favoritos" : "Preparando tu colección", "Ahora: «"+j.nombre+"». Quedan "+prepTodo().length+".", total0-prepTodo().length, totalN);
     try{
       prepPaint("Buscando el reglamento de «"+j.nombre+"»…");
       let off=await findRules(j.nombre);
@@ -1548,13 +1584,13 @@ async function prepareCollection(){
       const g=await askGame({name:j.nombre, text:String(off.texto), images:[], style:"rapida", players:"", notes:""});
       g._meta={estilo:"rapida", fuente:"reglamento oficial"+(off.origen==="pdf"? " (PDF)":"")+(off.edicion? ", "+off.edicion:""), creado:Date.now(), preparada:true};
       g._fuenteTexto=""; g._fuentesReglas=arr(off.fuentes).slice(0,8); g.titulo=j.nombre;
-      await saveExplanationFor(j, g);
+      await saveExplanationFor(j, g); sumar();
       seguidos429=0; renderCol(); await sleep(MLAjustes.get().pago? 500 : 4000);
     }catch(e){
       if(e && e.code==="rate_limited"){
         seguidos429++;
-        if(seguidos429>=(MLAjustes.get().pago? 5 : 2)){ prep.running=false; prepPaint("Gemini ha llegado a su límite gratuito por hoy. Seguiré solo la próxima vez que abras la app."); return; }
-        prepPaint("Gemini pide una pausa, sigo en un minuto…"); await sleep(65000);
+        if(seguidos429>=(MLAjustes.get().pago? 5 : 2)){ prep.running=false; prepPaint("Gemini ha llegado a su límite gratuito por hoy. Seguiré solo la próxima vez que abras la app."); MLFondo.avisar("Pausa hasta mañana", "Gemini ha llegado a su límite gratuito de hoy. Abre la app mañana y sigo."); return; }
+        prepPaint("Gemini pide una pausa, sigo en un minuto…"); MLFondo.actualizar("Pausa de un minuto", "Gemini pide esperar un poco. Sigo yo solo.", 0, 0); await sleep(65000);
       } else if(e && (e.code==="no_key"||e.code==="bad_key")){ prep.running=false; openSettings(true); prepPaint(); return; }
       else if(e && e.code==="offline"){ prep.running=false; prepPaint("Sin conexión. Pulsa «Seguir preparando» cuando vuelvas a tenerla."); return; }
       else { console.warn("prep", j.nombre, e); j.prepErr=(j.prepErr||0)+1; if(j.prepErr>=2) j.prep="error"; colSave(); await sleep(3000); }
@@ -1565,7 +1601,7 @@ async function prepareCollection(){
   if(!prepTodo().length) lsSet("ml_prep_activo", false);
   prepPaint(prep.stop? "En pausa." : undefined); loadLibrary();
 }
-setTimeout(()=>{ if(lsGet("ml_prep_activo") && MLAjustes.get().key && prepTodo().length) prepareCollection(); }, 6000);
+setTimeout(()=>{ if(!prep.running && lsGet("ml_prep_activo") && MLAjustes.get().key && prepTodo().length) prepareCollection(); }, 6000);
 
 /* ---- IA: completar datos ---- */
 async function enrich(items){
@@ -2417,7 +2453,7 @@ async function importFromFile(file){
   catch(e){ toast("Ese archivo no es de Mesa Lista"); }
 }
 
-loadLibrary(); colLoad().then(importBundled); setTimeout(()=>checkUpdate(false), 2500);
+loadLibrary(); colLoad().then(()=>{ importBundled(); prepPaint(); paintBateria(); }); setTimeout(()=>checkUpdate(false), 2500);
 })();
 </script>
 </body>
