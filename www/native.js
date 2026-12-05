@@ -391,6 +391,35 @@ window.MLShare = async function(title, text){
   return false;
 };
 
+/* compartir un archivo (PDF, imagen, JSON) */
+function blobToB64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]||""); r.onerror=()=>rej(r.error); r.readAsDataURL(blob); }); }
+window.MLShareFile = async function(name, blob, title){
+  if(P.Filesystem && P.Share){
+    try{
+      const w = await P.Filesystem.writeFile({path:name, data: await blobToB64(blob), directory:"CACHE"});
+      await P.Share.share({title, files:[w.uri], dialogTitle:"Compartir"});
+      return true;
+    }catch(e){ if(/cancel/i.test(String(e&&e.message))) return true; console.warn("share file", e); }
+  }
+  try{ const f=new File([blob], name, {type:blob.type}); if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({title, files:[f]}); return true; } }catch(e){}
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  return true;
+};
+
+/* avisos de versión nueva (GitHub Releases) */
+window.MLUpdate = {
+  url: "https://github.com/MiguelACG97/Mesa-Lista/releases/latest/download/MesaLista.apk",
+  actual: ()=> window.ML_VERSION || null,
+  async ultima(){
+    const r = await httpGet("https://api.github.com/repos/MiguelACG97/Mesa-Lista/releases/latest", "application/vnd.github+json");
+    if(r.status!==200) throw err("offline","No pude mirar si hay versión nueva");
+    const j = JSON.parse(r.text);
+    return { version: String(j.tag_name||"").replace(/^v/,""), fecha: j.published_at||"" };
+  },
+  esMasNueva(a, b){ const x=String(a||"").split(".").map(Number), y=String(b||"").split(".").map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0; } return false; },
+  abrir(){ if(P.Browser) return P.Browser.open({url:this.url}).catch(()=>window.open(this.url,"_system")); window.open(this.url,"_blank"); }
+};
+
 /* ---------------- recibir archivos compartidos (Compartir → Mesa Lista) ---------------- */
 window._mlShared = [];
 if(P.CapacitorShareTarget){

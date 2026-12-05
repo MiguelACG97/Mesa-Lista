@@ -38,6 +38,8 @@ jobs:
         run: |
           mkdir -p www/lib
           cp node_modules/pdfjs-dist/build/pdf.min.js node_modules/pdfjs-dist/build/pdf.worker.min.js www/lib/
+          cp node_modules/jspdf/dist/jspdf.umd.min.js www/lib/
+          echo "window.ML_VERSION='1.0.${{ github.run_number }}';" > www/version.js
 
       - name: Generar proyecto Android
         run: |

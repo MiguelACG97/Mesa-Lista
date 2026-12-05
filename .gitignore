@@ -4,3 +4,4 @@ www/lib/
 *.apk
 .hallmark/before/
 .hallmark/*.png
+www/version.js

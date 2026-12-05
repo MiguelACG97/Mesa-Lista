@@ -202,7 +202,8 @@
     </section>
     <div class="actionbar" id="actionBar">
       <button class="btn primary ttsOnly" id="btnHands"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Enséñame</button>
-      <button class="btn" id="btnScoreHere">Apuntar puntos</button>
+      <button class="btn" id="btnAsk">Preguntar</button>
+      <button class="btn" id="btnScoreHere">Puntos</button>
       <button class="btn" id="btnQuiz">Test</button>
     </div>
     <nav class="tabs" role="tablist">
@@ -210,7 +211,7 @@
       <button role="tab" data-tab="ficha" aria-selected="false">Ficha</button>
       <button role="tab" data-tab="guion" aria-selected="false">Guion</button>
       <button role="tab" data-tab="chuleta" aria-selected="false">Chuleta</button>
-      <button role="tab" data-tab="dudas" aria-selected="false">Dudas</button>
+      <button role="tab" data-tab="dudas" aria-selected="false">Preguntar</button>
     </nav>
     <div id="tExp" class="stack"></div>
     <div id="tGuion" class="stack hidden"></div>
@@ -230,6 +231,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="lib/pdf.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="version.js"></script>
+<script src="biblioteca.js"></script>
 <script src="seed-coleccion.js"></script>
 <script src="native.js"></script>
 <script>
@@ -760,6 +764,8 @@ async function handleIncomingPdf(blob, fileName){
 }
 function handleShared(item){
   if(!item || item._done) return; item._done=true;
+  const js=item.files.find(f=>/json/.test(f.mime)||/\.json$/i.test(f.name));
+  if(js) return importFromFile(js.blob);
   const pdf=item.files.find(f=>/pdf/.test(f.mime)||/\.pdf$/i.test(f.name));
   if(pdf) return handleIncomingPdf(pdf.blob, pdf.name);
   const imgs=item.files.filter(f=>/^image\//.test(f.mime));
@@ -1085,72 +1091,98 @@ function renderChuleta(){
   if(c.puntos.length){ card.append(el("h4",null,"Puntos"), list(c.puntos)); }
   if(c.recuerda.length){ card.append(el("h4",null,"Que no se te olvide"), list(c.recuerda)); }
   box.append(card);
-  const row=el("div","row"); const b=el("button","btn teal","Compartir chuleta"); b.onclick=async()=>{ if(!(await MLShare(str(g.titulo),chuletaText()))) copy(chuletaText()); }; row.append(b);
-  box.append(row, el("p","note","Déjala abierta en el móvil en el centro de la mesa durante la primera partida."));
+  const row=el("div","row"); const pdf=el("button","btn primary","Descargar en PDF"); pdf.onclick=()=>chuletaPdf(pdf); const b=el("button","btn teal","Compartir como texto"); b.onclick=async()=>{ if(!(await MLShare(str(g.titulo),chuletaText()))) copy(chuletaText()); }; row.append(pdf, b);
+  box.append(row, el("p","note","Imprímela en A4 y guárdala dentro de la caja, o déjala abierta en el móvil en el centro de la mesa."));
 }
 
-/* ---------- dudas (chat) ---------- */
+/* ---------- pregúntale al reglamento ---------- */
 function renderDudas(){
   const box=$("#tDudas"); box.textContent="";
+  const g=state.game;
   const chat=el("div","chat"); chat.id="chatBox";
-  const intro=el("div","msg ai","¡Pregúntame cualquier duda sobre "+str(state.game.titulo)+"! Respondo con lo que dice el manual, y si no lo dice, te lo digo.");
-  chat.append(intro);
-  state.chat.forEach(m=>chat.append(msgEl(m.role,m.content)));
+  chat.append(el("div","msg ai","Pregúntale al reglamento de "+str(g.titulo)+". Te contesto con lo que dice el manual y te enseño de dónde lo saco. Puedes preguntar hablando con el micrófono."));
+  state.chat.forEach(m=>chat.append(msgEl(m.role,m.content,m)));
   const sugs=el("div","sugs"); sugs.style.margin="10px 0";
-  const qs=arr(state.game.faq).map(f=>typeof f==="object"? f.p : str(f)).filter(Boolean).slice(0,4);
+  const ya=arr(g.preguntas).slice(-4).reverse().map(x=>x.p);
+  const qs=ya.slice(); arr(g.faq).map(f=>typeof f==="object"? f.p : str(f)).filter(Boolean).forEach(q=>{ if(qs.length<6 && !qs.includes(q)) qs.push(q); });
   ["¿Quién empieza?","¿Qué pasa si hay empate?"].forEach(q=>{ if(qs.length<6) qs.push(q); });
   qs.forEach(q=>{ const b=el("button","chip",q); b.onclick=()=>sendQ(q); sugs.append(b); });
   const ask=el("form","ask");
-  const inp=el("input","input"); inp.id="qInput"; inp.placeholder="Escribe tu duda…"; inp.autocomplete="off";
-  const mic=el("button","iconbtn"); mic.innerHTML=ICO.mic; mic.type="button"; mic.id="micBtn"; mic.setAttribute("aria-label","Dictar pregunta"); if(!dict) mic.classList.add("hidden");
+  const inp=el("input","input"); inp.id="qInput"; inp.placeholder="Ej.: ¿puedo robar dos veces?"; inp.autocomplete="off";
+  const mic=el("button","iconbtn"); mic.innerHTML=ICO.mic; mic.type="button"; mic.id="micBtn"; mic.setAttribute("aria-label","Preguntar hablando"); if(!dict) mic.classList.add("hidden");
   const send=el("button","iconbtn"); send.innerHTML=ICO.send; send.type="submit"; send.setAttribute("aria-label","Enviar");
   ask.append(inp, mic, send);
   ask.addEventListener("submit", e=>{ e.preventDefault(); const q=inp.value.trim(); if(q){ inp.value=""; sendQ(q); } });
-  mic.onclick=()=>toggleDict(inp, mic);
+  mic.onclick=()=>toggleDict(inp, mic, q=>{ inp.value=""; sendQ(q,{voz:true}); });
   box.append(chat, sugs, ask);
+  if(arr(g.preguntas).length) box.append(el("p","note","Las preguntas ya hechas se guardan en el juego: si las repites, la respuesta sale al momento y no gasta nada."));
 }
-function msgEl(role, content){
-  const m=el("div","msg "+(role==="user"?"me":"ai"), content);
-  if(role!=="user"){ const s=el("button","speak"); s.innerHTML=ICO.speaker+"<span>Escuchar</span>"; if(!tts) s.classList.add("hidden"); s.onclick=()=>{ if(tts) tts.speak(content.slice(0,2000),{language:"es"}).catch(()=>{}); }; m.append(document.createElement("br"), s); }
+function msgEl(role, content, extra){
+  const m=el("div","msg "+(role==="user"?"me":"ai"));
+  m.append(document.createTextNode(content));
+  if(role!=="user"){
+    const x=extra||{};
+    if(x.cita){ const q=el("blockquote","cita"); q.append(el("span","citalbl", "Lo dice el manual"+(x.donde? ", "+x.donde : "")), document.createTextNode(x.cita)); m.append(q); }
+    else if(x.seguro===false) m.append(el("span","citalbl","El manual no lo dice claro: es una interpretación"));
+    if(x.guardada) m.append(el("span","citalbl","Respuesta guardada, sin gastar"));
+    const s=el("button","speak"); s.innerHTML=ICO.speaker+"<span>Escuchar</span>"; if(!tts) s.classList.add("hidden"); s.onclick=()=>{ if(tts) tts.speak(content.slice(0,2000),{language:"es"}).catch(()=>{}); }; m.append(s);
+  }
   return m;
 }
 let listening=false;
-function toggleDict(inp, mic){
+function toggleDict(inp, mic, onDone){
   if(!dict) return;
   if(listening){ dict.stop().catch(()=>{}); return; }
   let base=inp.value ? inp.value+" " : "";
   try{
     dict.onPartial(({text})=>{ inp.value=base+text; });
     dict.onFinal(({text})=>{ base+=text+" "; inp.value=base; });
-    dict.onState(({state:s})=>{ listening = s==="listening"; mic.classList.toggle("rec",listening); if(!listening && inp.value.trim()){ inp.focus(); } });
+    dict.onState(({state:s})=>{ listening = s==="listening"; mic.classList.toggle("rec",listening); if(!listening && inp.value.trim()){ if(onDone) onDone(inp.value.trim()); else inp.focus(); } });
   }catch(e){}
   dict.start().catch(e=>{ if(e && e.code==="not_granted"){ dict=null; mic.classList.add("hidden"); } });
 }
+function sayIt(t){ if(tts) tts.speak(String(t).slice(0,1500),{language:"es"}).catch(()=>{}); }
 let chatBusy=false;
-async function sendQ(q){
+async function sendQ(q, opt){
+  opt=opt||{};
   if(chatBusy) return;
+  const g=state.game, chat=$("#chatBox"); if(!chat) return;
+  const nq=norm(q);
+  const hit=arr(g.preguntas).find(x=>norm(x.p)===nq);
+  if(hit){
+    state.chat.push({role:"user",content:q}); chat.append(msgEl("user",q));
+    const m={role:"assistant",content:hit.r,cita:hit.cita,donde:hit.donde,seguro:hit.seguro,guardada:true};
+    state.chat.push(m); chat.append(msgEl("assistant",hit.r,m)); chat.lastChild.scrollIntoView({behavior:"smooth",block:"end"});
+    if(opt.voz) sayIt(hit.r); return;
+  }
   if(!sample){ toast("La IA no está disponible aquí"); return; }
   chatBusy=true;
-  const chat=$("#chatBox");
   state.chat.push({role:"user",content:q}); chat.append(msgEl("user",q));
-  const ai=el("div","msg ai","Pensando…"); chat.append(ai); ai.scrollIntoView({behavior:"smooth",block:"end"});
-  const g=state.game;
+  const ai=el("div","msg ai","Buscando en el reglamento…"); chat.append(ai); ai.scrollIntoView({behavior:"smooth",block:"end"});
   if(!g._fuenteTexto){ const off=await findRules(str(g.titulo)).catch(()=>null); if(off&&off.texto) g._fuenteTexto=String(off.texto); }
-  const ctx="Eres el árbitro amable de una partida de «"+str(g.titulo)+"». Responde dudas de reglas en español de España, breve (1-4 frases), claro y sin rodeos. Basa tus respuestas en las reglas de abajo. Si las reglas no lo cubren, dilo y da la interpretación más razonable indicando que es una sugerencia. No uses markdown.\n\nREGLAS:\n"+
+  const prev=state.chat.slice(-9,-1).map(m=>(m.role==="user"?"Pregunta: ":"Respuesta: ")+m.content).join("\n");
+  const prompt="Eres el árbitro amable de una partida de «"+str(g.titulo)+"». Responde la duda de reglas en español de España, breve (1-4 frases), claro y sin rodeos, sin markdown. Básate en el REGLAMENTO. "+
+    "En «cita» copia literalmente la frase del reglamento que lo justifica (máximo 40 palabras, traducida al español si el reglamento está en otro idioma) y en «donde» indica la sección o página si se ve. "+
+    "Si el reglamento no lo cubre, deja «cita» vacía, pon seguro=false y da la interpretación más razonable diciendo que es una sugerencia.\n\n"+
+    (prev? "CONVERSACIÓN ANTERIOR:\n"+prev+"\n\n" : "")+"DUDA: "+q+"\n\nREGLAMENTO:\n"+
     (g._fuenteTexto ? g._fuenteTexto.slice(0,45000)+"\n\nRESUMEN:\n" : "")+str(g.referencia)+
-    "\n\nEXPLICACIÓN PREPARADA:\n"+JSON.stringify({objetivo:g.objetivo,preparacion:g.preparacion,turno:g.turno,acciones:g.acciones,fin:g.fin_partida,puntuacion:g.puntuacion,faq:g.faq}).slice(0,15000);
-  const msgs=[{role:"user",content:ctx},{role:"assistant",content:"Entendido. ¿Cuál es la duda?"}].concat(state.chat.slice(-10));
+    "\n\nEXPLICACIÓN PREPARADA:\n"+JSON.stringify({objetivo:g.objetivo,preparacion:g.preparacion,turno:g.turno,acciones:g.acciones,fin:g.fin_partida,puntuacion:g.puntuacion,faq:g.faq}).slice(0,15000)+
+    "\n\nResponde SOLO JSON: {\"respuesta\":\"\",\"cita\":\"\",\"donde\":\"\",\"seguro\":true}";
   try{
-    const r=await sample(msgs,{cache:false, modelTier:"default", onText:({text})=>{ ai.textContent=text; }});
-    const ans=(r&&r.text)||"No tengo respuesta, prueba a reformular.";
-    ai.replaceWith(msgEl("assistant",ans)); state.chat.push({role:"assistant",content:ans});
+    const r=await sample.json(prompt,{modelTier:"default"});
+    const ans=str(r.respuesta)||"No tengo respuesta, prueba a decirlo de otra forma.";
+    const m={role:"assistant",content:ans,cita:str(r.cita),donde:str(r.donde),seguro:r.seguro!==false};
+    ai.replaceWith(msgEl("assistant",ans,m)); state.chat.push(m);
+    if(r.respuesta){ g.preguntas=arr(g.preguntas).concat([{p:q,r:ans,cita:m.cita,donde:m.donde,seguro:m.seguro}]).slice(-60); persistGame(g); }
     chat.lastChild.scrollIntoView({behavior:"smooth",block:"end"});
+    if(opt.voz) sayIt(ans);
   }catch(e){
     state.chat.pop();
-    ai.textContent = e&&e.code==="rate_limited" ? "Demasiadas preguntas seguidas, espera un momento." : e&&e.code==="not_granted" ? "Necesito permiso para usar la IA. Vuelve a preguntar y acéptalo." : "No he podido responder. Inténtalo otra vez.";
+    ai.textContent = e&&e.code==="rate_limited" ? "Demasiadas preguntas seguidas, espera un momento." : e&&e.code==="offline" ? "Sin conexión: solo puedo repetir preguntas ya hechas." : "No he podido responder. Inténtalo otra vez.";
   }
   chatBusy=false;
 }
+$("#btnAsk").onclick=()=>{ selectTab("dudas"); const inp=$("#qInput"), mic=$("#micBtn"); if(!inp) return; inp.scrollIntoView({behavior:"smooth",block:"center"}); if(dict && mic && !listening) mic.click(); else inp.focus(); };
 
 /* ---------- tabs & actions ---------- */
 document.querySelector(".tabs").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) selectTab(b.dataset.tab); });
@@ -1373,8 +1405,10 @@ function renderCol(){
     if(j.explicadoId) tags.append(el("span","tag","Explicado"));
     if(j.fav) tags.append(el("span","tag fav","Favorito"));
     if(tags.childNodes.length) bd.append(tags);
-    c.onclick=()=>openGameModal(j);
-    grid.append(c);
+    c.onclick=()=>{ if(j.explicadoId) openExplained(j.explicadoId, j.nombre); else openGameModal(j); };
+    const ed=el("button","gedit","Editar"); ed.type="button"; ed.setAttribute("aria-label","Editar "+j.nombre); ed.onclick=e=>{ e.stopPropagation(); openGameModal(j); };
+    const w=el("div","gwrap"); w.append(c, ed);
+    grid.append(w);
   });
   updateAddColBtn();
 }
@@ -2083,8 +2117,10 @@ async function openMatch(id, given){
     podium.append(ol);
     const again=el("button","btn primary block","Otra partida con estos jugadores"); again.onclick=()=>newMatchDialog({jugadores:mt.jugadores.slice()});
     const same=el("button","btn small","Otra a "+mt.juego); same.onclick=()=>newMatchDialog({juego:mt.juego, jugadores:mt.jugadores.slice()});
-    const shr=el("button","btn small","Compartir por WhatsApp"); shr.onclick=()=>shareMatch(mt, shr);
-    podium.append(again, same, shr); fin.textContent="Partida terminada"; }
+    const img=el("button","btn small teal","Compartir como imagen"); img.onclick=()=>matchImage(mt, img);
+    const shr=el("button","btn small","Compartir como texto"); shr.onclick=()=>shareMatch(mt, shr);
+    const sr=el("div","row"); sr.append(img, shr);
+    podium.append(again, same, sr); fin.textContent="Partida terminada"; }
   end.append(podium, fin); const r2=el("div","row"); r2.append(back, el("span","spacer"), delm); end.append(r2); box.append(end);
   if(mt.terminada) showPodium();
 }
@@ -2198,6 +2234,19 @@ function openSettings(first){
   const bu=el("input","input"); bu.placeholder="Tu usuario de BGG"; bu.value=MLAjustes.get().bggUser||(window.SEED_COLECCION||{}).usuario||""; bu.autocapitalize="off";
   const bs=el("button","btn small","Guardar BGG"); bs.onclick=()=>{ MLAjustes.set({bggToken:bt.value.trim(), bggUser:bu.value.trim()}); toast("Datos de BGG guardados"); };
   bgg.append(bu, bt, bs); c.append(bgg);
+  // tus juegos dentro de la app
+  const lib=el("div","stack"); lib.style.borderTop="2px solid var(--line)"; lib.style.paddingTop="12px";
+  const nEx=col.juegos.filter(j=>j.explicadoId).length;
+  lib.append(el("b",null,"Tus juegos, dentro de la app"), el("p","note","Cada explicación se guarda dentro de su juego de la colección: al tocar el juego se abre al momento y no se vuelve a generar. Tienes "+nEx+" juegos explicados. Exporta el archivo para pasarlos a otro móvil o a un amigo, o mándamelo para que vengan ya metidos en el próximo APK."));
+  const lr=el("div","row"); const le=el("button","btn small","Exportar mis juegos"); le.onclick=()=>exportBiblioteca(le);
+  const lf=el("input"); lf.type="file"; lf.accept=".json,application/json"; lf.className="hidden"; lf.onchange=()=>{ if(lf.files[0]) importFromFile(lf.files[0]); lf.value=""; };
+  const li=el("button","btn small","Importar juegos"); li.onclick=()=>lf.click();
+  lr.append(le, li, lf); lib.append(lr); c.append(lib);
+  // versión
+  const vs=el("div","stack"); vs.style.borderTop="2px solid var(--line)"; vs.style.paddingTop="12px";
+  vs.append(el("b",null,"Versión "+(MLUpdate.actual()||"de prueba")), el("p","note","La app mira sola cada pocas horas si hay versión nueva y te avisa en Inicio."));
+  const vb=el("button","btn small","Buscar actualización"); vb.onclick=async()=>{ vb.disabled=true; vb.textContent="Mirando…"; const v=await checkUpdate(true); vb.disabled=false; vb.textContent="Buscar actualización"; if(v && MLUpdate.esMasNueva(v, MLUpdate.actual())){ m.remove(); show("#vHome"); window.scrollTo(0,0); } };
+  vs.append(vb); c.append(vs);
   // copia de seguridad
   const bk=el("div","stack"); bk.style.borderTop="2px solid var(--line)"; bk.style.paddingTop="12px";
   bk.append(el("b",null,"Copia de seguridad"), el("p","note","Guarda tus explicaciones, colección y reglamentos en un texto para pasarlos a otro móvil."));
@@ -2211,7 +2260,164 @@ function openSettings(first){
 }
 $("#btnAjustes").onclick=()=>openSettings(false);
 
-loadLibrary(); colLoad();
+/* ---------- utilidades de archivo ---------- */
+function fileName(base, ext){ return (String(base||"Mesa Lista").normalize("NFC").replace(/[^\p{L}\p{N} ._-]+/gu," ").replace(/\s+/g," ").trim().slice(0,60)||"Mesa Lista")+"."+ext; }
+function cssVar(name){ return cssColor("var("+name+")"); }
+function cssColor(v){ const p=el("span"); p.style.color=v; p.style.display="none"; document.body.append(p); const c=getComputedStyle(p).color; p.remove(); return c; }
+function cssFont(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||"sans-serif"; }
+
+/* ---------- chuleta imprimible en PDF ---------- */
+function pdfSafe(t){ return str(t).replace(/[“”„]/g,'"').replace(/[‘’‚]/g,"'").replace(/[–—]/g,"-").replace(/…/g,"...").replace(/[•·]/g,"-").replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,"").replace(/\s+/g," ").trim(); }
+async function chuletaPdf(btn){
+  if(!window.jspdf){ toast("El PDF solo está en la app del móvil"); return; }
+  const g=state.game, c=chuletaData(); const prev=btn.textContent; btn.disabled=true; btn.textContent="Preparando PDF…";
+  try{
+    const { jsPDF } = window.jspdf; const doc=new jsPDF({unit:"mm", format:"a4"});
+    const W=210, M=16, CW=W-2*M; let y=M;
+    const INK=[34,38,46], SOFT=[96,102,112], BAND=[247,232,178], RULE=[214,210,198];
+    function need(h){ if(y+h>285){ doc.addPage(); y=M; } }
+    function head(t){ need(14); y+=3; doc.setFont("helvetica","bold"); doc.setFontSize(12.5); doc.setTextColor(...INK); doc.text(pdfSafe(t), M, y); y+=1.8; doc.setDrawColor(...RULE); doc.setLineWidth(0.4); doc.line(M, y, W-M, y); y+=5; }
+    function para(t){ doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(...INK); doc.splitTextToSize(pdfSafe(t), CW).forEach(l=>{ need(5.2); doc.text(l, M, y); y+=5.2; }); y+=1.5; }
+    function items(arr0, numbered){ doc.setFontSize(10.5); arr0.forEach((t,i)=>{ const mark=numbered? (i+1)+"." : "-"; const ls=doc.splitTextToSize(pdfSafe(t), CW-7); need(ls.length*5.2+1); doc.setFont("helvetica","bold"); doc.setTextColor(...SOFT); doc.text(mark, M, y); doc.setFont("helvetica","normal"); doc.setTextColor(...INK); ls.forEach(l=>{ doc.text(l, M+7, y); y+=5.2; }); y+=1; }); y+=1.5; }
+    doc.setFillColor(...BAND); doc.roundedRect(M-4, y-6, CW+8, 24, 3, 3, "F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(22); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(pdfSafe(g.titulo), CW)[0], M, y+3);
+    const meta=[g.jugadores && pdfSafe(g.jugadores)+" jugadores", g.duracion && pdfSafe(g.duracion), g.edad && pdfSafe(g.edad)].filter(Boolean).join("   ");
+    doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(...SOFT); doc.text(meta||"Chuleta para la mesa", M, y+11); y+=26;
+    if(g.objetivo){ head("Cómo se gana"); para(g.objetivo); }
+    const ir=arr(g.inicio_rapido).map(x=>typeof x==="object"? (x.paso||x.texto||JSON.stringify(x)) : x);
+    if(ir.length){ head("Inicio rápido"); items(ir, true); }
+    if(c.turno.length){ head("En tu turno"); items(c.turno, true); }
+    if(g.fin_partida){ head("Fin de la partida"); para(g.fin_partida); }
+    if(c.puntos.length){ head("Puntos"); items(c.puntos); }
+    if(c.recuerda.length){ head("Que no se te olvide"); items(c.recuerda); }
+    const pages=doc.getNumberOfPages(); for(let i=1;i<=pages;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...SOFT); doc.text("Mesa Lista"+(pages>1? "   página "+i+" de "+pages : ""), M, 292); }
+    await MLShareFile(fileName("Chuleta "+str(g.titulo),"pdf"), doc.output("blob"), "Chuleta de "+str(g.titulo));
+  }catch(e){ console.error(e); toast("No pude crear el PDF"); }
+  btn.disabled=false; btn.textContent=prev;
+}
+
+/* ---------- hoja de puntos como imagen ---------- */
+function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+async function matchImage(mt, btn){
+  if(!hasScores(mt)) return toast("Apunta algún punto primero");
+  const prev=btn.textContent; btn.disabled=true; btn.textContent="Preparando imagen…";
+  try{
+    try{ await document.fonts.ready; }catch(e){}
+    const r=ranking(mt), n=mt.jugadores.length, rounds=mt.rondas.filter(rr=>rr.some(v=>String(v).trim()!==""));
+    const W=1080, pad=64, rowH=104, tRow=58;
+    const H=pad+150+n*rowH+40+(rounds.length? tRow*(rounds.length+2)+60 : 0)+90;
+    const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const x=cv.getContext("2d");
+    const C={paper:cssVar("--paper"), card:cssVar("--card"), ink:cssVar("--ink"), muted:cssVar("--muted"), line:cssVar("--line"), gold:cssVar("--yellow"), goldInk:cssVar("--color-accent-ink"), well:cssVar("--well")};
+    const F=cssFont("--font-display");
+    x.fillStyle=C.paper; x.fillRect(0,0,W,H);
+    x.fillStyle=C.ink; x.font="700 64px "+F; x.textBaseline="alphabetic"; x.fillText(mt.juego.length>26? mt.juego.slice(0,25)+"…" : mt.juego, pad, pad+58);
+    x.fillStyle=C.muted; x.font="500 32px "+F; x.fillText(dayLabel(mt.dia).replace(" (hoy)","")+(mt.menos? ", gana quien menos" : ""), pad, pad+108);
+    let y=pad+150;
+    const fotos=await Promise.all(mt.jugadores.map(id=>{ const p=playerById(id); return p.foto? loadImg(p.foto) : null; }));
+    r.idx.forEach((i,k)=>{
+      const p=playerById(mt.jugadores[i]), first=r.pos[i]===1;
+      x.fillStyle= first? C.gold : (k%2? C.paper : C.card); roundRect(x, pad-16, y, W-2*pad+32, rowH-12, 22); x.fill();
+      const ink= first? C.goldInk : C.ink;
+      x.fillStyle=ink; x.font="700 40px "+F; x.fillText(r.pos[i]+"º", pad, y+60);
+      const cx=pad+120, cy=y+(rowH-12)/2, rad=36;
+      x.save(); x.beginPath(); x.arc(cx,cy,rad,0,Math.PI*2); x.closePath(); x.clip();
+      if(fotos[i]){ const im=fotos[i], s=Math.min(im.width,im.height); x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,cx-rad,cy-rad,rad*2,rad*2); }
+      else { x.fillStyle=cssColor(colorFor(p.nombre||"?")); x.fillRect(cx-rad,cy-rad,rad*2,rad*2); x.fillStyle=C.paper; x.font="700 34px "+F; x.textAlign="center"; x.fillText((p.nombre||"?").trim().charAt(0).toUpperCase(), cx, cy+12); x.textAlign="left"; }
+      x.restore();
+      x.fillStyle=ink; x.font=(first?"700":"600")+" 40px "+F; x.fillText(p.nombre.length>18? p.nombre.slice(0,17)+"…" : p.nombre, pad+180, y+60);
+      x.textAlign="right"; x.font="700 46px "+F; x.fillText(String(r.t[i]), W-pad, y+62); x.textAlign="left";
+      y+=rowH;
+    });
+    if(rounds.length){
+      y+=40; x.fillStyle=C.muted; x.font="600 28px "+F; x.fillText("Ronda a ronda", pad, y); y+=22;
+      const colW=(W-2*pad-120)/n;
+      x.fillStyle=C.well; roundRect(x, pad-16, y, W-2*pad+32, tRow*(rounds.length+2), 18); x.fill();
+      x.font="600 26px "+F; x.fillStyle=C.ink; x.textAlign="center";
+      mt.jugadores.forEach((id,ci)=>{ const nm=playerById(id).nombre; x.fillText(nm.length>8? nm.slice(0,7)+"…" : nm, pad+120+colW*ci+colW/2, y+40); });
+      rounds.forEach((rr,ri)=>{ const yy=y+tRow*(ri+1)+40; x.textAlign="left"; x.fillStyle=C.muted; x.fillText(String(ri+1), pad, yy); x.textAlign="center"; x.fillStyle=C.ink; rr.forEach((v,ci)=>x.fillText(String(v||"0"), pad+120+colW*ci+colW/2, yy)); });
+      const yt=y+tRow*(rounds.length+1)+40; x.strokeStyle=C.line; x.lineWidth=2; x.beginPath(); x.moveTo(pad, yt-40); x.lineTo(W-pad, yt-40); x.stroke();
+      x.textAlign="left"; x.fillStyle=C.muted; x.fillText("Total", pad, yt); x.textAlign="center"; x.fillStyle=C.ink; x.font="700 28px "+F; r.t.forEach((t,ci)=>x.fillText(String(t), pad+120+colW*ci+colW/2, yt));
+      x.textAlign="left"; y+=tRow*(rounds.length+2)+20;
+    }
+    x.fillStyle=C.muted; x.font="500 26px "+F; x.fillText("Apuntado con Mesa Lista", pad, H-pad+10);
+    const blob=await new Promise(res=>cv.toBlob(res,"image/png"));
+    await MLShareFile(fileName("Partida "+mt.juego,"png"), blob, "Partida de "+mt.juego);
+  }catch(e){ console.error(e); toast("No pude crear la imagen"); }
+  btn.disabled=false; btn.textContent=prev;
+}
+function roundRect(x, X, Y, w, h, r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath(); }
+
+/* ---------- aviso de versión nueva ---------- */
+async function checkUpdate(manual){
+  const cur=MLUpdate.actual();
+  if(!cur){ if(manual) toast("Esta copia no sabe su versión: descarga el APK desde el enlace de siempre"); return null; }
+  if(!manual){ const last=Number(lsGet("ml_upd_check"))||0; if(Date.now()-last<6*3600e3) return paintUpdate(lsGet("ml_upd_ultima")); }
+  try{
+    const u=await MLUpdate.ultima(); lsSet("ml_upd_check", Date.now()); lsSet("ml_upd_ultima", u.version);
+    paintUpdate(u.version, manual);
+    if(manual && !MLUpdate.esMasNueva(u.version, cur)) toast("Tienes la última versión ("+cur+")");
+    return u.version;
+  }catch(e){ if(manual) toast("No pude comprobarlo: ¿hay conexión?"); return null; }
+}
+function paintUpdate(ver, manual){
+  const old=$("#updBar"); if(old) old.remove();
+  const cur=MLUpdate.actual(); if(!ver || !cur || !MLUpdate.esMasNueva(ver, cur)) return;
+  if(!manual && lsGet("ml_upd_omitida")===ver) return;
+  const bar=el("section","card updbar"); bar.id="updBar";
+  bar.append(el("b",null,"Hay una versión nueva de Mesa Lista: "+ver), el("p","note","Tienes la "+cur+". Se instala encima y no pierdes nada."));
+  const row=el("div","row"); const go=el("button","btn primary small","Descargar e instalar"); go.onclick=()=>{ MLUpdate.abrir(); toast("Cuando acabe la descarga, ábrela e instala"); };
+  const no=el("button","btn small","Ahora no"); no.onclick=()=>{ lsSet("ml_upd_omitida", ver); bar.remove(); };
+  row.append(go, no); bar.append(row);
+  $("#vHome").prepend(bar);
+}
+
+/* ---------- tus juegos, dentro de la app ---------- */
+const KV_PREFIJOS=["reglas/","expansiones/","variantes/"];
+async function exportBiblioteca(btn){
+  const prev=btn.textContent; btn.disabled=true; btn.textContent="Juntando tus juegos…";
+  try{
+    const juegos=[];
+    for(const j of col.juegos){ if(!j.explicadoId) continue; const raw=await loadExplanationRaw(j.explicadoId); if(!raw) continue;
+      juegos.push({nombre:j.nombre, bggId:j.bggId||null, alias:j.alias||null, id:j.explicadoId, datos:raw}); }
+    const kv=[]; for(const p of KV_PREFIJOS){ try{ (await MLKV.list(p)).forEach(e=>kv.push(e)); }catch(e){} }
+    if(!juegos.length) { toast("Aún no hay juegos explicados"); return; }
+    const out={tipo:"mesalista-biblioteca", v:1, creado:Date.now(), juegos, kv};
+    await MLShareFile(fileName("Mesa Lista juegos","json"), new Blob([JSON.stringify(out)],{type:"application/json"}), "Mis juegos de Mesa Lista");
+    toast(juegos.length===1? "1 juego listo para compartir" : juegos.length+" juegos listos para compartir");
+  }catch(e){ console.error(e); toast("No pude exportarlos"); }
+  finally{ btn.disabled=false; btn.textContent=prev; }
+}
+async function importBiblioteca(o, opts){
+  opts=opts||{};
+  if(!o || o.tipo!=="mesalista-biblioteca") throw new Error("no es una biblioteca");
+  let nuevos=0, reglas=0;
+  for(const [k,v] of arr(o.kv)){ if(!KV_PREFIJOS.some(p=>String(k).startsWith(p))) continue; try{ if((await MLKV.get(k))===undefined){ await MLKV.set(k,v); reglas++; } }catch(e){} }
+  const ref=libRef();
+  for(const it of arr(o.juegos)){
+    let j=(it.bggId && col.juegos.find(x=>String(x.bggId)===String(it.bggId))) || findGame(it.nombre);
+    if(j && j.explicadoId && await loadExplanationRaw(j.explicadoId)) continue; // ya lo tienes: se queda el tuyo
+    const id=it.id||("juego_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+    let titulo=it.nombre; try{ titulo=str(JSON.parse(it.datos).titulo)||it.nombre; }catch(e){}
+    if(ref){ try{ await ref.doc(id).set({tipo:"juego", titulo, creado:Date.now(), datos:it.datos}); }catch(e){ continue; } }
+    if(j){ j.explicadoId=id; delete j.prep; }
+    else { col.juegos.push({id:newId(), añadido:Date.now(), nombre:it.nombre, bggId:it.bggId||undefined, alias:it.alias||undefined, explicadoId:id}); }
+    nuevos++;
+  }
+  if(nuevos) colSave();
+  if(!opts.silent) toast(nuevos? (nuevos===1? "1 juego añadido ya explicado" : nuevos+" juegos añadidos ya explicados") : "Ya tenías todos esos juegos");
+  return {nuevos, reglas};
+}
+async function importBundled(){
+  const b=window.ML_BIBLIOTECA; if(!b || !b.creado) return;
+  if(lsGet("ml_biblio_import")===b.creado) return;
+  try{ const r=await importBiblioteca(b,{silent:true}); lsSet("ml_biblio_import", b.creado); if(r.nuevos) toast(r.nuevos===1? "1 juego ya venía explicado dentro de la app" : r.nuevos+" juegos ya venían explicados dentro de la app"); loadLibrary(); }catch(e){ console.warn(e); }
+}
+async function importFromFile(file){
+  try{ const o=JSON.parse(await file.text()); await importBiblioteca(o); loadLibrary(); if(!$("#vCol").classList.contains("hidden")) renderCol(); }
+  catch(e){ toast("Ese archivo no es de Mesa Lista"); }
+}
+
+loadLibrary(); colLoad().then(importBundled); setTimeout(()=>checkUpdate(false), 2500);
 })();
 </script>
 </body>
