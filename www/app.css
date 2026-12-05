@@ -549,3 +549,16 @@ body.noscroll { overflow: hidden; }
 .gfav[aria-pressed="true"] { color: var(--color-accent-ink); background: var(--color-accent); }
 .gfav[aria-pressed="true"] .ico path { fill: currentColor; }
 .gfav:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* día 2 y 3 */
+.casalist { list-style: none; padding: 0; margin: 0 0 var(--space-sm); display: grid; gap: var(--space-2xs); }
+.casalist li { display: flex; gap: var(--space-sm); align-items: center; justify-content: space-between; padding: var(--space-2xs) 0; border-bottom: 1px solid var(--color-rule); }
+.hit { display: grid; gap: var(--space-3xs); padding: var(--space-sm) 0; border-top: 1px solid var(--color-rule); }
+.hit p { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.hit .btn { justify-self: start; }
+.reto { display: grid; gap: var(--space-2xs); padding: var(--space-sm) 0; border-top: 1px solid var(--color-rule); }
+.reto .bar.prep { margin: 0; }
+.reto.ok b { color: var(--color-mint-deep); }
+.reto .linkbtn { justify-self: start; }
+.medallas { display: grid; gap: var(--space-xs); margin: var(--space-sm) 0; }
+.medalla { display: grid; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--yellow-soft); }
+#pkVibe .chip { min-height: 40px; }

@@ -13,6 +13,8 @@ function cfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||"{}"); }ca
 function setCfg(o){ const c=Object.assign(cfg(),o); try{ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }catch(e){} return c; }
 window.MLAjustes = { get:cfg, set:setCfg };
 document.documentElement.dataset.theme = cfg().tema || "papel";
+window.MLLetra = v=>{ document.documentElement.style.fontSize = ({grande:"112.5%", enorme:"125%"})[v] || ""; };
+MLLetra(cfg().letra);
 
 /* ---------------- Gemini ---------------- */
 const API = "https://generativelanguage.googleapis.com/v1beta";
@@ -419,6 +421,18 @@ window.MLImg = {
       const res = await fetch(url, {mode:"cors"}); if(!res.ok) return null;
       const b = await res.blob(); return await new Promise(ok=>{ const fr=new FileReader(); fr.onload=()=>ok(fr.result); fr.onerror=()=>ok(null); fr.readAsDataURL(b); });
     }catch(e){ return null; }
+  }
+};
+
+/* copia automática en Documentos/MesaLista del móvil */
+window.MLCopia = {
+  async guardar(texto, nombre){
+    if(!P.Filesystem) throw err("offline","Solo en el móvil");
+    const w = await P.Filesystem.writeFile({path:"MesaLista/"+nombre, data:texto, directory:"DOCUMENTS", encoding:"utf8", recursive:true});
+    try{ const d = await P.Filesystem.readdir({path:"MesaLista", directory:"DOCUMENTS"});
+      const viejas = (d.files||[]).map(f=>typeof f==="string"? f : f.name).filter(n=>/^Copia Mesa Lista .*\.json$/.test(n)).sort().reverse().slice(4);
+      for(const n of viejas){ try{ await P.Filesystem.deleteFile({path:"MesaLista/"+n, directory:"DOCUMENTS"}); }catch(e){} } }catch(e){}
+    return w.uri;
   }
 };
 

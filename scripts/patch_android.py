@@ -50,6 +50,11 @@ if "android.intent.action.SEND" not in m:
 if "SegundoPlanoService" not in m:
     m = m.replace("</application>", """    <service android:name=".SegundoPlanoService" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>""", 1)
+# copia en Documentos: Android 10 necesita el almacenamiento «clásico»
+if "WRITE_EXTERNAL_STORAGE" not in m:
+    m = m.replace("<application", '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application', 1)
+if "requestLegacyExternalStorage" not in m:
+    m = m.replace("<application", '<application android:requestLegacyExternalStorage="true"', 1)
 if 'android:hardwareAccelerated' not in m:
     m = m.replace('<application', '<application\n        android:hardwareAccelerated="true"', 1)
 open(man, "w", encoding="utf8").write(m)

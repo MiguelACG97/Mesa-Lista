@@ -49,6 +49,7 @@
         <button data-m="todo" aria-pressed="false">Toda la colección</button>
       </div>
       <button class="btn primary" id="btnPrep">Preparar mi colección</button>
+      <p class="note" id="prepEst"></p>
       <p class="note" id="prepFondo">Sigue preparando aunque bloquees el móvil o uses otras apps. Solo se para si la cierras deslizándola desde recientes.</p>
       <button class="btn small hidden" id="btnBateria">Quitar el límite de batería</button>
       <p class="note" id="usoHoy"></p>
@@ -65,7 +66,15 @@
         <div><label class="lbl" for="pkTime">Tenemos</label>
           <select id="pkTime" class="input"><option value="">Todo el tiempo del mundo</option><option value="20">Unos 20 min</option><option value="45">Menos de 45 min</option><option value="90">Hora y media</option><option value="180">Toda la tarde</option></select></div>
       </div>
-      <input id="pkMood" class="input" placeholder="Nos apetece… (opcional: algo ligero, cooperativo, con risas…)">
+      <div class="stack" id="pkWhoBox"><b>Quién viene</b><div class="playerchips" id="pkWho"></div></div>
+      <div class="chips" id="pkVibe" aria-label="Ambiente">
+        <button class="chip" data-v="con risas" aria-pressed="false">Risas</button>
+        <button class="chip" data-v="para pensar" aria-pressed="false">Pensar</button>
+        <button class="chip" data-v="cooperativo" aria-pressed="false">Cooperativo</button>
+        <button class="chip" data-v="ligero y rápido" aria-pressed="false">Ligero</button>
+        <button class="chip" data-v="algo que no hayamos jugado" aria-pressed="false">Estrenar algo</button>
+      </div>
+      <input id="pkMood" class="input" placeholder="Nos apetece… (opcional)">
       <div class="row"><button class="btn teal" id="btnPick">Elegid por mí</button><span class="note" id="pkInfo"></span></div>
       <div id="pickOut" class="stack"></div>
     </section>
@@ -81,6 +90,7 @@
         <button class="chip" data-f="exp" aria-pressed="false">Explicados</button>
         <button class="chip" data-f="noexp" aria-pressed="false">Sin explicar</button>
         <button class="chip" data-f="fav" aria-pressed="false">Favoritos</button>
+        <button class="chip" data-f="nuevo" aria-pressed="false">Sin estrenar</button>
       </div>
       <div class="colgrid" id="colGrid"></div>
       <div class="colfoot"><a class="pbgg" href="https://boardgamegeek.com" target="_blank">Powered by BGG</a></div>
@@ -169,6 +179,12 @@
       <div id="homeErr" class="err hidden" style="margin-top:var(--space-md)" role="alert"></div>
       <div class="gobar"><button class="btn primary block" id="btnGo">Crear explicación</button></div>
       <p class="note" id="aiNote" style="margin-top:var(--space-sm)">Busco el reglamento oficial en internet. Aun así la IA puede equivocarse: ante la duda, pregunta en «Dudas».</p>
+    </section>
+
+    <section class="card stack" id="buscaBox">
+      <h3>Buscar en todas las reglas</h3>
+      <form class="ask" id="buscaForm"><input class="input" id="buscaQ" placeholder="Ej.: empate, descarte, mazo" autocomplete="off" aria-label="Palabras a buscar en las reglas guardadas"><button class="btn small" type="submit">Buscar</button></form>
+      <div id="buscaOut" class="stack"></div>
     </section>
 
     <section id="libBox">
@@ -856,6 +872,7 @@ function renderExp(){
   if(arr(g.consejos).length) add("yellow","Consejos para la primera partida", s=>s.append(list(arr(g.consejos))));
   if(arr(g.variantes).length) add("blue","Según cuántos seáis y variantes", s=>s.append(list(arr(g.variantes))));
   if(arr(g.dudas_manual).length) add("red","Lo que el manual no deja claro", s=>s.append(list(arr(g.dudas_manual))));
+  add("blue","Reglas de la casa", s=>casaEditor(g, s), {open: arr(g.casa).length>0});
   add("green","Fuentes", s=>{
     if(/reglamento oficial/.test(fuente)) s.append(el("p",null,"Explicada con el reglamento oficial"+(/PDF/.test(fuente)? " en PDF.":".")));
     else if(/conocimiento de la IA/.test(fuente)) s.append(el("p",null,"Explicada con lo que la IA sabe del juego, sin reglamento."));
@@ -1078,7 +1095,8 @@ function chuletaData(){
   return {
     turno: arr(ch.turno).length? arr(ch.turno) : arr(g.turno).map(t=>typeof t==="object"? t.paso : str(t)),
     puntos: arr(ch.puntos).length? arr(ch.puntos) : arr(g.puntuacion),
-    recuerda: arr(ch.recuerda).length? arr(ch.recuerda) : (arr(g.errores).length? arr(g.errores).map(e=>str(e.bien)) : arr(g.reglas_olvidadas))
+    recuerda: arr(ch.recuerda).length? arr(ch.recuerda) : (arr(g.errores).length? arr(g.errores).map(e=>str(e.bien)) : arr(g.reglas_olvidadas)),
+    casa: arr(g.casa)
   };
 }
 function chuletaText(){
@@ -1399,6 +1417,7 @@ function renderCol(){
   if(col.filter==="exp") list=list.filter(j=>j.explicadoId);
   if(col.filter==="noexp") list=list.filter(j=>!j.explicadoId);
   if(col.filter==="fav") list=list.filter(j=>j.fav);
+  if(col.filter==="nuevo"){ list=list.filter(j=>!j.expansion && !jugadoPor(j.nombre).n); }
   const s=$("#colSort").value;
   list.sort((a,b)=> s==="new" ? (b.añadido||0)-(a.añadido||0) :
                     s==="time" ? (a.tiempo||9999)-(b.tiempo||9999) :
@@ -1429,8 +1448,8 @@ function renderCol(){
 }
 $("#colSearch").addEventListener("input", renderCol);
 $("#colSort").addEventListener("change", renderCol);
-$("#colFilters").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; col.filter=b.dataset.f; $("#colFilters").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderCol(); });
-$("#mainNav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; stopTts(); if(b.dataset.go==="col"){ show("#vCol"); renderCol(); } else if(b.dataset.go==="score"){ show("#vScore"); renderScoreHome(); } else { show("#vHome"); loadLibrary(); } });
+$("#colFilters").addEventListener("click", async e=>{ const b=e.target.closest(".chip"); if(!b) return; col.filter=b.dataset.f; $("#colFilters").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b)); if(col.filter==="nuevo"){ await loadMatches(); toast(col.juegos.filter(j=>!j.expansion && !jugadoPor(j.nombre).n).length+" juegos sin ninguna partida apuntada"); } renderCol(); });
+$("#mainNav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; stopTts(); if(b.dataset.go==="col"){ show("#vCol"); renderCol(); paintPkWho(); } else if(b.dataset.go==="score"){ show("#vScore"); renderScoreHome(); } else { show("#vHome"); loadLibrary(); } });
 $("#btnExportCol").onclick=()=>{ if(!col.juegos.length) return toast("La colección está vacía"); copy("🎲 Mi colección ("+col.juegos.length+")\n"+col.juegos.map(j=>j.nombre).sort((a,b)=>a.localeCompare(b,"es")).map(n=>"• "+n).join("\n")); };
 
 function modal(){ const m=el("div","modal"); const c=el("div","card stack wide"); m.append(c); m.addEventListener("click",e=>{ if(e.target===m) m.remove(); }); document.body.append(m); return {m,c}; }
@@ -1562,13 +1581,17 @@ function prepPaint(msg){
       : favs.length+(favs.length===1?" favorito, ya preparado.":" favoritos, todos preparados.");
   }
   b.disabled = !prep.running && !prepTodo().length && !prep.reintentar;
+  const est=$("#prepEst"); if(est){ const n=prep.running? prepTodo().length : (pend || (prep.reintentar||[]).length); const pago=!!MLAjustes.get().pago; const u=MLUso.hoy();
+    if(!n) est.textContent= (u.llamadas+u.busquedas)? "Hoy llevas "+u.llamadas+" llamadas y "+u.busquedas+" búsquedas a Gemini." : "";
+    else { const min=Math.max(1, Math.round(n*(pago? 25 : 55)/60)); const tt= min<90? "unos "+min+" minutos" : "unas "+(Math.round(min/6)/10).toString().replace(".",",")+" horas";
+      est.textContent=(prep.running? "Quedan ":"Son ")+n+(n===1?" juego":" juegos")+": hasta "+(2*n)+" llamadas a Gemini (1 búsqueda del reglamento y 1 explicación por juego; los que ya tienen reglamento guardado gastan una) y "+tt+"."+(pago? "" : " En el plan gratis Gemini para al llegar a su límite diario y sigo al día siguiente.")+" Hoy llevas "+(u.llamadas+u.busquedas)+"."; } }
   renderQueue();
 }
 async function saveExplanationFor(j, g){
   const id="juego_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
   const doc={tipo:"juego", titulo:str(g.titulo), creado:Date.now(), datos:JSON.stringify(g).slice(0,240000)};
   await libRef().doc(id).set(doc);
-  j.explicadoId=id; colSave();
+  j.explicadoId=id; colSave(); buscaIdx=null;
 }
 async function prepareCollection(){
   if(prep.running){ prep.stop=true; lsSet("ml_prep_activo", false); prepPaint("Pausando cuando acabe este juego…"); return; }
@@ -1758,7 +1781,7 @@ $("#btnImport").onclick=()=>{
       }
       const r=addGames(sel); m.remove();
       toast("Añadidos "+r.added+(r.dup? ", "+r.dup+" ya estaban":""));
-      show("#vCol"); renderCol();
+      show("#vCol"); renderCol(); paintPkWho();
     };
   }
   paint();
@@ -1770,9 +1793,24 @@ function fitsFilter(j, p, t){
   if(t && j.tiempo && j.tiempo>t*1.15) return false;
   return true;
 }
+const pkSel=new Set();
+async function paintPkWho(){
+  const box=$("#pkWho"); if(!box) return; await loadPlayers(); box.textContent="";
+  $("#pkWhoBox").classList.toggle("hidden", !players.list.length);
+  players.list.forEach(pl=>{ const b=el("button","pchip"); b.type="button"; b.setAttribute("aria-pressed", pkSel.has(pl.id)); b.append(avatar(pl,28), el("span",null,pl.nombre));
+    b.onclick=()=>{ if(pkSel.has(pl.id)) pkSel.delete(pl.id); else pkSel.add(pl.id); b.setAttribute("aria-pressed", pkSel.has(pl.id)); const n=pkSel.size; const sel=$("#pkPlayers"); sel.value = !n? "" : n>=7? "7" : String(n); }; box.append(b); });
+}
+$("#pkVibe").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed")!=="true"); });
+function jugadoPor(nombre){ const k=norm(nombre), quien=new Set(); let n=0; matches.list.forEach(m=>{ if(norm(m.juego)===k && hasScores(m)){ n++; m.jugadores.forEach(id=>quien.add(id)); } }); return {n, quien}; }
 $("#btnPick").onclick=async()=>{
-  const p=Number($("#pkPlayers").value)||0, t=Number($("#pkTime").value)||0, mood=$("#pkMood").value.trim();
-  const cand=col.juegos.filter(j=>fitsFilter(j,p,t));
+  await loadMatches();
+  const p=Number($("#pkPlayers").value)||0, t=Number($("#pkTime").value)||0;
+  const vibes=[...document.querySelectorAll("#pkVibe .chip[aria-pressed=true]")].map(b=>b.dataset.v);
+  const mood=[...vibes, $("#pkMood").value.trim()].filter(Boolean).join(", ");
+  const nuevos=vibes.includes("algo que no hayamos jugado");
+  const cand=col.juegos.filter(j=>!j.expansion && fitsFilter(j,p,t) && (!nuevos || !jugadoPor(j.nombre).n));
+  const quienes=[...pkSel].map(playerById);
+  const novatos=j=>{ const jp=jugadoPor(j.nombre); return quienes.filter(q=>!jp.quien.has(q.id)).map(q=>q.nombre); };
   const out=$("#pickOut"); out.textContent="";
   $("#pkInfo").textContent = cand.length+" de "+col.juegos.length+" encajan";
   if(!cand.length){ out.append(el("p","note","Ningún juego de tu colección encaja con eso. Prueba a cambiar el tiempo o los jugadores.")); return; }
@@ -1782,24 +1820,25 @@ $("#btnPick").onclick=async()=>{
       const info=el("div"); info.style.flex="1"; info.append(el("b",null,j.nombre));
       const meta=[]; if(fmtPlayers(j)) meta.push(fmtPlayers(j)+" jug."); if(j.tiempo) meta.push(j.tiempo+" min"); if(j.explicadoId) meta.push("ya explicado");
       info.append(el("p",null,(pk.why? pk.why+" ":"")+(meta.length? "("+meta.join(", ")+")":"")));
+      const nv=novatos(j); if(quienes.length && nv.length) info.append(el("p","note", nv.length===quienes.length? "Ninguno lo habéis jugado aún: buena excusa para la partida guiada." : "No lo ha jugado nunca: "+nv.join(", ")+"."));
       const b=el("button","btn small", j.explicadoId? "Ver explicación" : "Explicar");
       b.onclick=()=>{ if(j.explicadoId) openExplained(j.explicadoId,j.nombre); else explainFromCol(j.nombre); };
       info.append(b); d.append(av,info); out.append(d); });
   };
-  if(!sample || (cand.length<=3 && !mood)){
-    const sh=cand.slice().sort(()=>Math.random()-.5).slice(0,3); renderPicks(sh.map(j=>({j}))); return;
-  }
+  const azar=()=>cand.slice().sort((a,b)=>(b.explicadoId?1:0)-(a.explicadoId?1:0) || Math.random()-.5).slice(0,3);
+  if(!sample || (cand.length<=3 && !mood)){ renderPicks(azar().map(j=>({j}))); return; }
   const btn=$("#btnPick"); btn.disabled=true; btn.textContent="Pensando…";
   try{
-    const listTxt=cand.slice(0,200).map((j,i)=>i+". "+j.nombre+(fmtPlayers(j)?" ["+fmtPlayers(j)+" jug.]":"")+(j.tiempo?" ["+j.tiempo+" min]":"")+(j.fav?" [favorito]":"")+(j.partidas?" ["+j.partidas+" partidas]":"")).join("\n");
+    const listTxt=cand.slice(0,200).map((j,i)=>{ const jp=jugadoPor(j.nombre), nv=novatos(j); return i+". "+j.nombre+(fmtPlayers(j)?" ["+fmtPlayers(j)+" jug.]":"")+(j.tiempo?" ["+j.tiempo+" min]":"")+(j.fav?" [favorito]":"")+(j.explicadoId?" [ya explicado]":"")+" ["+jp.n+" partidas apuntadas]"+(quienes.length&&nv.length? " [no lo han jugado: "+nv.join(", ")+"]" : ""); }).join("\n");
     const r=await sample.json("Ayuda a un grupo a elegir a qué jugar esta noche. SOLO puedes elegir juegos de esta lista (es su colección):\n"+listTxt+
-      "\n\nSomos: "+(p||"sin especificar")+". Tiempo: "+(t? "unos "+t+" min":"sin límite")+". Nos apetece: "+(mood||"lo que sea")+
+      "\n\nSomos: "+(quienes.length? quienes.map(q=>q.nombre).join(", ")+" ("+quienes.length+")" : (p||"sin especificar"))+". Tiempo: "+(t? "unos "+t+" min":"sin límite")+". Nos apetece: "+(mood||"lo que sea")+
+      ". A igualdad, prefiere los marcados [ya explicado] (se pueden empezar al momento). Si alguien no lo ha jugado, menciónalo con gracia."+
       "\nElige los 3 mejores y explica en una frase corta y con gracia, en español de España, por qué encaja cada uno. Responde SOLO JSON: {\"picks\":[{\"i\":0,\"por_que\":\"\"}]}",{modelTier:"quick", cache:false});
     const picks=((r&&r.picks)||[]).map(x=>({j:cand[Number(x.i)], why:x.por_que})).filter(x=>x.j).slice(0,3);
     if(!picks.length) throw new Error("vacío");
     renderPicks(picks);
   }catch(e){
-    renderPicks(cand.slice().sort(()=>Math.random()-.5).slice(0,3).map(j=>({j})));
+    renderPicks(azar().map(j=>({j})));
     if(e&&e.code==="rate_limited") toast("La IA está saturada; te propongo 3 al azar");
   }
   btn.disabled=false; btn.textContent="Elegid por mí";
@@ -1893,7 +1932,7 @@ async function applyExpansions(g, names){
 }
 
 /* ================= TEST DE REGLAS (opcional) ================= */
-async function persistGame(g){ if(state.game===g && state.docId){ try{ await libRef().doc(state.docId).set({tipo:"juego", titulo:str(g.titulo), creado:(g._meta&&g._meta.creado)||Date.now(), datos:JSON.stringify(g).slice(0,240000)}); }catch(e){} } }
+async function persistGame(g){ buscaIdx=null; if(state.game===g && state.docId){ try{ await libRef().doc(state.docId).set({tipo:"juego", titulo:str(g.titulo), creado:(g._meta&&g._meta.creado)||Date.now(), datos:JSON.stringify(g).slice(0,240000)}); }catch(e){} } }
 async function openQuiz(g){
   const {m,c}=modal(); c.append(el("h2",null,"Test de reglas"), el("p","note","Cuatro preguntas rápidas para ver si ha quedado claro. Es opcional: podéis saltarlo cuando queráis."));
   const area=el("div","stack"); c.append(area);
@@ -1999,6 +2038,7 @@ async function renderScoreHome(){
   top.append(el("p","note","Apunta los puntos de cada jugador ronda a ronda, sin gastar el papel del juego."));
   const nb=el("button","btn primary block","Nueva partida"); nb.onclick=()=>newMatchDialog({}); top.append(nb);
   box.append(top);
+  await retosCard(box);
   // ranking de la mesa
   const wins={}; matches.list.filter(m=>m.terminada && hasScores(m)).forEach(m=>{ const r=ranking(m); r.idx.filter(i=>r.pos[i]===1).forEach(i=>{ const id=m.jugadores[i]; wins[id]=(wins[id]||0)+1; }); });
   const wl=Object.entries(wins).sort((a,b)=>b[1]-a[1]);
@@ -2197,11 +2237,13 @@ async function openMatch(id, given){
     podium.append(el("h3",null,"Clasificación"));
     const ol=el("ol","rank"); r.idx.forEach(i=>{ const p=playerById(mt.jugadores[i]); const li=el("li"); if(r.pos[i]===1) li.classList.add("first"); li.append(el("span","rp",r.pos[i]+"º"), avatar(p,36), el("span",null,p.nombre), el("b",null,String(r.t[i]))); ol.append(li); });
     podium.append(ol);
+    const md=medallas(mt); if(md.length){ const mc=el("div","medallas"); mc.append(el("h3",null,"Medallas")); md.forEach(x=>{ const it=el("div","medalla"); it.append(el("b",null,x.t), el("span",null,x.d)); mc.append(it); }); podium.append(mc); }
     const again=el("button","btn primary block","Otra partida con estos jugadores"); again.onclick=()=>newMatchDialog({jugadores:mt.jugadores.slice()});
     const same=el("button","btn small","Otra a "+mt.juego); same.onclick=()=>newMatchDialog({juego:mt.juego, jugadores:mt.jugadores.slice()});
     const img=el("button","btn small teal","Compartir como imagen"); img.onclick=()=>matchImage(mt, img);
     const shr=el("button","btn small","Compartir como texto"); shr.onclick=()=>shareMatch(mt, shr);
-    const sr=el("div","row"); sr.append(img, shr);
+    const pas=el("button","btn small","Pasar a otro móvil"); pas.onclick=()=>exportarPartida(mt);
+    const sr=el("div","row"); sr.append(img, shr, pas);
     podium.append(again, same, sr); fin.textContent="Partida terminada"; }
   end.append(podium, fin); const r2=el("div","row"); r2.append(back, el("span","spacer"), delm); end.append(r2); box.append(end);
   if(mt.terminada) showPodium();
@@ -2236,7 +2278,8 @@ async function shareMatch(m, btn){
   btn.disabled=true; const prevTxt=btn.textContent; btn.textContent="Preparando…";
   const r=ranking(m); const win=r.idx.filter(i=>r.pos[i]===1).map(i=>playerById(m.jugadores[i]).nombre);
   const line=await funnyLine("Escribe UNA frase corta y graciosa, en español de España, para mandar por WhatsApp a un grupo de amigos, sobre quién ha ganado una partida de «"+m.juego+"». Haz un guiño al tema o a la mecánica de ese juego (por ejemplo, en un juego de mafia: «Sheyla se ha convertido en el Padrino más temido del día»; en uno que suena «Ding!»: «Bryan parece un teléfono con tanto Ding! Ding! Ding!»). Ganador: "+win.join(" y ")+". Clasificación:\n"+standingsText(m)+"\nSin hashtags, sin comillas, una o dos frases como mucho, de buen rollo.");
-  const text="🎲 "+m.juego+"\n📅 "+dayLabel(m.dia).replace(" (hoy)","")+"\n\n"+(line? line+"\n\n" : "")+standingsText(m)+"\n\nApuntado con Mesa Lista";
+  const md=medallas(m);
+  const text="🎲 "+m.juego+"\n📅 "+dayLabel(m.dia).replace(" (hoy)","")+"\n\n"+(line? line+"\n\n" : "")+standingsText(m)+(md.length? "\n\n"+md.map(x=>"🏅 "+x.t+": "+x.d).join("\n") : "")+"\n\nApuntado con Mesa Lista";
   btn.disabled=false; btn.textContent=prevTxt;
   if(!(await MLShare("Partida de "+m.juego, text))) copy(text);
 }
@@ -2255,6 +2298,7 @@ async function shareSession(list, day, btn){
 function pickStarter(mt, grid){
   const n=mt.jugadores.length; if(!n) return; const k=Math.floor(Math.random()*n); const p=playerById(mt.jugadores[k]);
   const ths=[...grid.querySelectorAll("thead th[data-pid]")]; ths.forEach(t=>t.classList.remove("starter")); if(ths[k]) ths[k].classList.add("starter");
+  mt.empieza=mt.jugadores[k]; saveMatchSoon(mt);
   const {m,c}=modal(); c.classList.add("starterbox"); c.append(avatar(p,120), el("h2",null,"Empieza "+p.nombre));
   const ok=el("button","btn primary block","Vamos"); ok.onclick=()=>m.remove(); c.append(ok);
 }
@@ -2299,6 +2343,10 @@ function openSettings(first){
   TEMAS.forEach(t=>{ const b=el("button","themebtn"); b.dataset.tema=t.id; b.style.background=t.sw[0]; b.style.color=t.tinta; const sw=el("span","sw"); t.sw.slice(1).forEach(col=>{ const i=el("i"); i.style.background=col; sw.append(i); }); b.append(sw, el("span",null,t.nombre)); b.setAttribute("aria-pressed", (MLAjustes.get().tema||"papel")===t.id);
     b.onclick=()=>{ MLAjustes.set({tema:t.id}); aplicarTema(t.id); grid.querySelectorAll(".themebtn").forEach(x=>x.setAttribute("aria-pressed", x===b)); }; grid.append(b); });
   c.append(tm);
+  // tamaño de letra
+  const lt=el("div","stack"); lt.style.borderTop="2px solid var(--line)"; lt.style.paddingTop="12px"; lt.append(el("b",null,"Tamaño de letra"));
+  const lseg=el("div","seg"); [["normal","Normal"],["grande","Grande"],["enorme","Muy grande"]].forEach(([k,v])=>{ const b=el("button",null,v); b.setAttribute("aria-pressed", (MLAjustes.get().letra||"normal")===k); b.onclick=()=>{ MLAjustes.set({letra:k}); MLLetra(k); lseg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b)); }; lseg.append(b); });
+  lt.append(lseg); c.append(lt);
   // plan de Gemini
   const gp=el("div","stack"); gp.style.borderTop="2px solid var(--line)"; gp.style.paddingTop="12px";
   gp.append(el("b",null,"Plan de Gemini"), el("p","note","Si activas la facturación de tu clave de Gemini en Google AI Studio (aistudio.google.com, apartado de facturación), marca «De pago»: la colección se prepara mucho más rápido y puedes usar el modelo más listo. La suscripción de la app Gemini no cuenta: es la facturación de la clave."));
@@ -2336,11 +2384,147 @@ function openSettings(first){
   ex.onclick=async()=>{ const t=await MLBackup.dump(); if(!(await MLShare("Copia de Mesa Lista",t))) copy(t); };
   im.onclick=()=>{ const ta=el("textarea","input"); ta.placeholder="Pega aquí la copia"; const ok=el("button","btn small primary","Restaurar"); bk.append(ta,ok);
     ok.onclick=async()=>{ try{ await MLBackup.restore(ta.value); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); }catch(e){ toast("Esa copia no es válida"); } }; };
-  r2.append(ex,im); bk.append(r2); c.append(bk);
+  const bf=el("input"); bf.type="file"; bf.accept=".json,application/json"; bf.className="hidden"; bf.onchange=()=>{ if(bf.files[0]) importFromFile(bf.files[0]); bf.value=""; };
+  const ib=el("button","btn small","Restaurar desde archivo"); ib.onclick=()=>bf.click();
+  r2.append(ex,im,ib,bf); bk.append(r2);
+  const ult=Number(lsGet("ml_copia_auto"))||0;
+  bk.append(el("p","note", window.MLCopia && window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()? "Cada semana se guarda sola una copia en la carpeta Documentos/MesaLista del móvil (se quedan las 4 últimas)."+(ult? " Última: "+new Date(ult).toLocaleDateString("es-ES")+"." : "")+(lsGet("ml_copia_error")? " La última vez no se pudo guardar." : "") : "La copia automática semanal funciona en la app del móvil."));
+  const cn=el("button","btn small","Hacer copia ahora"); cn.onclick=async()=>{ cn.disabled=true; const nm=await copiaAutomatica(true); cn.disabled=false; if(nm) toast("Guardada en Documentos/MesaLista: "+nm); }; bk.append(cn);
+  c.append(bk);
   const pw=el("a","pbgg","Powered by BGG"); pw.href="https://boardgamegeek.com"; pw.target="_blank"; c.append(pw);
   c.append(el("p","note","Datos e imágenes de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));
 }
 $("#btnAjustes").onclick=()=>openSettings(false);
+
+/* ---------- récords y medallas ---------- */
+function medallas(mt){
+  if(!hasScores(mt)) return [];
+  const out=[], r=ranking(mt), k=norm(mt.juego), menos=!!mt.menos, mejor=(a,b)=> menos? a<b : a>b;
+  const prev=matches.list.filter(m=>m.id!==mt.id && hasScores(m) && (m.creado||0)<(mt.creado||Date.now()));
+  const mismos=prev.filter(m=>norm(m.juego)===k);
+  const nom=i=>playerById(mt.jugadores[i]).nombre, pos=(m,id)=>{ const rr=ranking(m); return rr.pos[m.jugadores.indexOf(id)]; }, pts=(m,id)=>ranking(m).t[m.jugadores.indexOf(id)];
+  const gan=r.idx.filter(i=>r.pos[i]===1);
+  if(mismos.length){
+    const recDe=list=>{ let rec=null; list.forEach(m=>{ const rr=ranking(m); rr.idx.filter(i=>rr.pos[i]===1).forEach(i=>{ if(rec==null||mejor(rr.t[i],rec)) rec=rr.t[i]; }); }); return rec; };
+    const rec=recDe(mismos), w=gan[0];
+    if(rec!=null && mejor(r.t[w],rec)) out.push({t:"Récord de la mesa", d:nom(w)+" bate el récord de "+mt.juego+": "+r.t[w]+" (antes "+rec+")."});
+    else { const n=mt.jugadores.length, recN=recDe(mismos.filter(m=>m.jugadores.length===n)); if(recN!=null && mejor(r.t[w],recN)) out.push({t:"Récord a "+n+" jugadores", d:nom(w)+" hace la mejor partida a "+n+": "+r.t[w]+" (antes "+recN+")."}); }
+  }
+  const yaRec=new Set(out.map(o=>o.d.split(" ")[0]));
+  mt.jugadores.forEach((id,i)=>{ if(yaRec.has(nom(i).split(" ")[0])) return; const suyas=mismos.filter(m=>m.jugadores.includes(id)).map(m=>pts(m,id)); if(suyas.length>=1){ const b=menos? Math.min(...suyas) : Math.max(...suyas); if(mejor(r.t[i],b)) out.push({t:"Mejor marca personal", d:nom(i)+": "+r.t[i]+" (su mejor era "+b+")."}); } });
+  gan.forEach(i=>{ const id=mt.jugadores[i]; const jug=mismos.filter(m=>m.jugadores.includes(id)); const ya=jug.filter(m=>pos(m,id)===1).length;
+    if(jug.length>=2 && !ya) out.push({t:"¡Por fin!", d:nom(i)+" gana a "+mt.juego+" tras "+jug.length+" intentos."});
+    let racha=1; for(const m of jug.slice().sort((a,b)=>(b.creado||0)-(a.creado||0))){ if(pos(m,id)===1) racha++; else break; }
+    if(racha>=3) out.push({t:"Racha", d:nom(i)+" lleva "+racha+" victorias seguidas en "+mt.juego+"."}); });
+  if(!menos && mismos.length){ const maxG=Math.max(...mismos.map(m=>{ const rr=ranking(m); return rr.t[rr.idx[0]]; })); r.idx.filter(i=>r.pos[i]>1).forEach(i=>{ if(r.t[i]>maxG) out.push({t:"Más puntos perdiendo", d:nom(i)+" pierde con "+r.t[i]+": con eso habría ganado cualquier partida anterior."}); }); }
+  if(mt.empieza && mt.jugadores.includes(mt.empieza)){ const id=mt.empieza; const emp=prev.concat([mt]).filter(m=>m.empieza===id && m.jugadores.includes(id)); const g2=emp.filter(m=>pos(m,id)===1).length; if(emp.length>=3 && !g2) out.push({t:"Gafe de salida", d:playerById(id).nombre+" ha empezado "+emp.length+" partidas y no ha ganado ninguna."}); }
+  return out.slice(0,5);
+}
+
+/* ---------- retos del grupo ---------- */
+const RETO_TIPOS={distintos:"Jugar juegos distintos", estrenar:"Estrenar juegos", partidas:"Jugar partidas de un juego", ganar:"Que uno gane a otro"};
+async function loadRetos(){ try{ return (await MLKV.list("retos/")).map(([k,v])=>Object.assign({id:k.slice(6)},v)).sort((a,b)=>b.creado-a.creado); }catch(e){ return []; } }
+function rangoReto(rt){ const d=new Date(rt.creado); if(rt.periodo==="mes"){ const a=new Date(d.getFullYear(), d.getMonth(), 1).getTime(), b=new Date(d.getFullYear(), d.getMonth()+1, 1).getTime(); return [a,b]; } if(rt.periodo==="semana"){ const day=(d.getDay()+6)%7; const a=new Date(d.getFullYear(), d.getMonth(), d.getDate()-day).getTime(); return [a, a+7*864e5]; } return [rt.creado, Infinity]; }
+function progresoReto(rt){ const [a,b]=rangoReto(rt); const ms=matches.list.filter(m=>hasScores(m) && (m.creado||0)>=a && (m.creado||0)<b); const mj=m=>!rt.juego || norm(m.juego)===norm(rt.juego);
+  if(rt.tipo==="distintos") return new Set(ms.map(m=>norm(m.juego))).size;
+  if(rt.tipo==="estrenar"){ const antes=new Set(matches.list.filter(m=>hasScores(m)&&(m.creado||0)<a).map(m=>norm(m.juego))); return new Set(ms.map(m=>norm(m.juego)).filter(x=>!antes.has(x))).size; }
+  if(rt.tipo==="partidas") return ms.filter(mj).length;
+  if(rt.tipo==="ganar") return ms.filter(m=>mj(m) && m.jugadores.includes(rt.a) && m.jugadores.includes(rt.b)).filter(m=>{ const rr=ranking(m); return rr.pos[m.jugadores.indexOf(rt.a)] < rr.pos[m.jugadores.indexOf(rt.b)]; }).length;
+  return 0; }
+function textoReto(rt){ const per= rt.periodo==="mes"? " este mes" : rt.periodo==="semana"? " esta semana" : "";
+  if(rt.tipo==="distintos") return "Jugar "+rt.n+" juegos distintos"+per;
+  if(rt.tipo==="estrenar") return "Estrenar "+rt.n+(rt.n===1?" juego":" juegos")+per;
+  if(rt.tipo==="partidas") return "Jugar "+rt.n+(rt.n===1?" partida":" partidas")+" de "+(rt.juego||"lo que sea")+per;
+  if(rt.tipo==="ganar") return playerById(rt.a).nombre+" gana a "+playerById(rt.b).nombre+(rt.juego? " en "+rt.juego : "")+(rt.n>1? " "+rt.n+" veces" : "")+per;
+  return ""; }
+async function retosCard(box){
+  const retos=await loadRetos(); const sec=el("section","card stack"); const hr=el("div","row"); hr.append(el("h3",null,"Retos del grupo"), el("span","spacer")); const nb=el("button","btn small","Nuevo reto"); nb.onclick=()=>retoDialog(); hr.append(nb); sec.append(hr);
+  if(!retos.length) sec.append(el("p","note","Poneos un objetivo: jugar 5 juegos distintos este mes, estrenar 3 o ganar a alguien en su juego favorito."));
+  retos.forEach(rt=>{ const v=Math.min(progresoReto(rt), rt.n), ok=v>=rt.n; const d=el("div","reto"+(ok?" ok":"")); const t=el("div","row"); t.append(el("b",null,textoReto(rt)), el("span","spacer"), el("span","note", ok? "¡Conseguido!" : v+" de "+rt.n));
+    const bar=el("div","bar prep"); const bi=el("div"); bi.style.transform="scaleX("+(v/rt.n).toFixed(3)+")"; bar.append(bi);
+    const x=el("button","linkbtn","Quitar"); x.setAttribute("aria-label","Quitar el reto: "+textoReto(rt)); x.onclick=async()=>{ try{ await MLKV.del("retos/"+rt.id); }catch(e){} renderScoreHome(); };
+    d.append(t, bar, x); sec.append(d); });
+  box.append(sec);
+}
+async function retoDialog(){
+  await loadPlayers(); const {m,c}=modal(); c.append(el("h2",null,"Nuevo reto"));
+  const f=(lbl, inp)=>{ const w=el("div"); const l=el("label","lbl",lbl); inp.id="rt"+Math.random().toString(36).slice(2,7); l.htmlFor=inp.id; w.append(l, inp); c.append(w); return w; };
+  const tipo=el("select","input"); Object.entries(RETO_TIPOS).forEach(([k,v])=>{ const o=el("option",null,v); o.value=k; tipo.append(o); }); f("Tipo de reto", tipo);
+  const n=el("input","input"); n.type="number"; n.min="1"; n.max="50"; n.value="5"; f("Cuántos", n);
+  const jg=el("input","input"); jg.setAttribute("list","colList"); jg.placeholder="Cualquiera"; const jw=f("Juego", jg);
+  const pa=el("select","input"), pb=el("select","input"); players.list.forEach(p=>{ const o1=el("option",null,p.nombre); o1.value=p.id; pa.append(o1); const o2=el("option",null,p.nombre); o2.value=p.id; pb.append(o2); }); if(players.list[1]) pb.value=players.list[1].id;
+  const aw=f("Quién gana", pa), bw=f("A quién", pb);
+  const per=el("select","input"); [["mes","Este mes"],["semana","Esta semana"],["siempre","Sin fecha"]].forEach(([k,v])=>{ const o=el("option",null,v); o.value=k; per.append(o); }); f("Cuándo", per);
+  const paint=()=>{ const t=tipo.value; jw.classList.toggle("hidden", !(t==="partidas"||t==="ganar")); aw.classList.toggle("hidden", t!=="ganar"); bw.classList.toggle("hidden", t!=="ganar"); if(t==="ganar" && n.value==="5") n.value="1"; }; tipo.onchange=paint; paint();
+  const row=el("div","row"); const cancel=el("button","btn small","Cancelar"); cancel.onclick=()=>m.remove(); const ok=el("button","btn primary","Crear reto");
+  ok.onclick=async()=>{ const t=tipo.value; if(t==="ganar" && (!pa.value || pa.value===pb.value)) return toast("Elige dos jugadores distintos");
+    const rt={tipo:t, n:Math.max(1, Math.min(50, Number(n.value)||1)), juego:(t==="partidas"||t==="ganar")? jg.value.trim() : "", a:t==="ganar"? pa.value : "", b:t==="ganar"? pb.value : "", periodo:per.value, creado:Date.now()};
+    try{ await MLKV.set("retos/"+newId(), rt); }catch(e){ return toast("No pude guardarlo"); } m.remove(); toast("Reto creado: "+textoReto(rt)); renderScoreHome(); };
+  row.append(cancel, el("span","spacer"), ok); c.append(row);
+}
+
+/* ---------- pasar una partida a otro móvil ---------- */
+async function exportarPartida(mt){
+  const jug=mt.jugadores.map(id=>{ const p=playerById(id); return {id, nombre:p.nombre, foto:p.foto||null}; });
+  const o={tipo:"mesalista-partida", v:1, partida:mt, jugadores:jug};
+  await MLShareFile(fileName("Partida "+mt.juego+" "+mt.dia,"json"), new Blob([JSON.stringify(o)],{type:"application/json"}), "Partida de "+mt.juego);
+}
+async function importarPartida(o){
+  await Promise.all([loadPlayers(), loadMatches()]);
+  const mt=o.partida; if(!mt || !mt.id || !arr(mt.jugadores).length) throw new Error("partida vacía");
+  if(matches.list.some(m=>m.id===mt.id)){ toast("Esa partida ya la tenías"); return; }
+  const mapa={};
+  for(const j of arr(o.jugadores)){ let p=players.list.find(x=>x.id===j.id) || players.list.find(x=>norm(x.nombre)===norm(j.nombre));
+    if(!p){ p={id:newId(), nombre:j.nombre, foto:j.foto||null, creado:Date.now()}; await db.collection("jugadores").doc(p.id).set({nombre:p.nombre, foto:p.foto, creado:p.creado}); players.list.push(p); }
+    mapa[j.id]=p.id; }
+  const nueva=Object.assign({}, mt, {jugadores:mt.jugadores.map(id=>mapa[id]||id), empieza: mt.empieza? (mapa[mt.empieza]||mt.empieza) : undefined});
+  await saveMatch(nueva); toast("Partida de "+mt.juego+" añadida"); show("#vScore"); await renderScoreHome();
+}
+
+/* ---------- copia automática semanal ---------- */
+async function copiaAutomatica(forzar){
+  const last=Number(lsGet("ml_copia_auto"))||0; if(!forzar && Date.now()-last<7*864e5) return null;
+  try{ const d=new Date(); const nombre="Copia Mesa Lista "+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";
+    await MLCopia.guardar(await MLBackup.dump(), nombre); lsSet("ml_copia_auto", Date.now()); lsSet("ml_copia_error", null); if(!forzar) toast("Copia semanal guardada en Documentos, carpeta MesaLista"); return nombre; }
+  catch(e){ lsSet("ml_copia_error", Date.now()); if(forzar) toast("No pude guardar la copia en Documentos: usa «Exportar»"); return null; }
+}
+
+/* ---------- reglas de la casa ---------- */
+function casaEditor(g, s){
+  s.append(el("p","note","Cómo jugáis vosotros. Salen en la chuleta y en las cartas, y las tienen en cuenta Preguntar y la partida guiada."));
+  const ul=el("ul","casalist"); s.append(ul);
+  function pintar(){ ul.textContent=""; arr(g.casa).forEach((t,i)=>{ const li=el("li"); li.append(el("span",null,t)); const x=el("button","linkbtn","Quitar"); x.setAttribute("aria-label","Quitar la regla: "+t); x.onclick=()=>{ g.casa.splice(i,1); persistGame(g); pintar(); }; li.append(x); ul.append(li); }); if(!arr(g.casa).length) ul.append(el("li","note","Aún no hay ninguna.")); }
+  const f=el("form","ask"); const inp=el("input","input"); inp.placeholder="Ej.: jugamos sin la carta del Bandido"; inp.autocomplete="off"; inp.setAttribute("aria-label","Nueva regla de la casa");
+  const add=el("button","btn small","Añadir"); add.type="submit"; f.append(inp, add);
+  f.addEventListener("submit", e=>{ e.preventDefault(); const t=inp.value.trim(); if(!t) return; g.casa=arr(g.casa).concat([t.slice(0,200)]); inp.value=""; persistGame(g); pintar(); toast("Regla de la casa guardada"); });
+  s.append(f); pintar();
+}
+
+/* ---------- buscar en todas las reglas (sin internet) ---------- */
+const BUSCA_SEC={componentes:"Qué hay en la caja", objetivo:"Cómo se gana", preparacion:"Preparación", turno:"Cómo es un turno", acciones:"Acciones posibles", fin_partida:"Fin de la partida", puntuacion:"Fin de la partida", errores:"Errores comunes", reglas_olvidadas:"Reglas", consejos:"Consejos", variantes:"Según cuántos", dudas_manual:"Lo que el manual", faq:"Preguntar", inicio_rapido:"Inicio rápido", casa:"Reglas de la casa"};
+let buscaIdx=null;
+function aplanar(v){ if(v==null) return ""; if(typeof v==="string") return v; if(typeof v==="number") return String(v); if(Array.isArray(v)) return v.map(aplanar).join(" · "); if(typeof v==="object") return Object.values(v).map(aplanar).join(" · "); return ""; }
+async function indiceReglas(){
+  if(buscaIdx) return buscaIdx;
+  const idx=[];
+  for(const j of col.juegos){ if(!j.explicadoId) continue; let g=null; try{ g=JSON.parse(await loadExplanationRaw(j.explicadoId)); }catch(e){} if(!g) continue;
+    Object.keys(BUSCA_SEC).forEach(k=>{ const t=aplanar(g[k]); if(t) idx.push({juego:j.nombre, id:j.explicadoId, campo:k, texto:t, n:norm(t)}); }); }
+  try{ (await MLKV.list("reglas/")).forEach(([k,d])=>{ if(d&&d.texto){ const j=findGame(d.nombre||""); idx.push({juego:d.nombre||k.slice(7), id:j&&j.explicadoId, campo:"reglamento", texto:String(d.texto), n:norm(String(d.texto))}); } }); }catch(e){}
+  buscaIdx=idx; return idx;
+}
+function trozo(texto, palabras){ const n=norm(texto); let pos=-1; for(const w of palabras){ pos=n.indexOf(w); if(pos>=0) break; } const a=Math.max(0,pos-70), b=Math.min(texto.length,pos+150); return (a?"…":"")+texto.slice(a,b).replace(/\s+/g," ").trim()+(b<texto.length?"…":""); }
+async function buscarReglas(q, out){
+  const ws=norm(q).split(/\s+/).filter(w=>w.length>1); out.textContent=""; if(!ws.length) return;
+  out.append(el("p","note","Buscando…")); const idx=await indiceReglas(); out.textContent="";
+  const hits=idx.filter(x=>ws.every(w=>x.n.includes(w)));
+  const porJuego=new Map(); hits.forEach(h=>{ const l=porJuego.get(h.juego)||[]; if(l.length<2) l.push(h); porJuego.set(h.juego,l); });
+  if(!porJuego.size){ out.append(el("p","note","Nada en tus "+new Set(idx.map(x=>x.juego)).size+" juegos guardados. Prueba con otra palabra.")); return; }
+  out.append(el("p","note",porJuego.size+(porJuego.size===1?" juego":" juegos")+" con «"+q+"»"));
+  [...porJuego.entries()].slice(0,25).forEach(([juego,l])=>{ const d=el("div","hit"); d.append(el("b",null,juego));
+    l.forEach(h=>d.append(el("p",null,(h.campo==="reglamento"? "Reglamento: " : (BUSCA_SEC[h.campo]||"")+": ")+trozo(h.texto, ws))));
+    const id=l.find(h=>h.id); if(id){ const b=el("button","btn small","Abrir"); b.onclick=async()=>{ await openExplained(id.id, juego); const t=BUSCA_SEC[l[0].campo]; if(t) setTimeout(()=>{ const s=[...document.querySelectorAll("#tExp > .sec")].find(x=>x.querySelector("h3").textContent.includes(t)); if(s){ s.open=true; s.scrollIntoView({block:"start"}); } }, 300); }; d.append(b); }
+    out.append(d); });
+}
 
 /* ---------- primera partida guiada ---------- */
 const GUIA_SCHEMA='{"preparacion":[{"titulo":"","texto":""}],"empieza":"","turno":[{"titulo":"","texto":""}],"momentos":[{"cuando":"","texto":""}],"fases":[{"cuando":"","aviso":""}],"fin":{"cuando":"","puntos":""}}';
@@ -2511,6 +2695,7 @@ async function chuletaPdf(btn){
     if(g.fin_partida){ head("Fin de la partida"); para(g.fin_partida); }
     if(c.puntos.length){ head("Puntos"); items(c.puntos); }
     if(c.recuerda.length){ head("Que no se te olvide"); items(c.recuerda); }
+    if(c.casa.length){ head("Nuestras reglas de la casa"); items(c.casa); }
     const pages=doc.getNumberOfPages(); for(let i=1;i<=pages;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...SOFT); doc.text("Mesa Lista"+(pages>1? "   página "+i+" de "+pages : ""), M, 292); }
     await MLShareFile(fileName("Chuleta "+str(g.titulo),"pdf"), doc.output("blob"), "Chuleta de "+str(g.titulo));
   }catch(e){ console.error(e); toast("No pude crear el PDF"); }
@@ -2696,7 +2881,8 @@ async function matchImage(mt, btn){
     try{ await document.fonts.ready; }catch(e){}
     const r=ranking(mt), n=mt.jugadores.length, rounds=mt.rondas.map((rr,ri)=>Object.assign(rr.slice(),{_lbl: mt.categorias? (mt.categorias[ri]||String(ri+1)) : String(ri+1)})).filter(rr=>rr.some(v=>String(v).trim()!==""));
     const W=1080, pad=64, rowH=104, tRow=58;
-    const H=pad+150+n*rowH+40+(rounds.length? tRow*(rounds.length+2)+60 : 0)+90;
+    const md=medallas(mt);
+    const H=pad+150+n*rowH+40+(md.length? 56+md.length*46 : 0)+(rounds.length? tRow*(rounds.length+2)+60 : 0)+90;
     const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const x=cv.getContext("2d");
     const C={paper:cssVar("--paper"), card:cssVar("--card"), ink:cssVar("--ink"), muted:cssVar("--muted"), line:cssVar("--line"), gold:cssVar("--yellow"), goldInk:cssVar("--color-accent-ink"), well:cssVar("--well")};
     const F=cssFont("--font-display");
@@ -2719,6 +2905,8 @@ async function matchImage(mt, btn){
       x.textAlign="right"; x.font="700 46px "+F; x.fillText(String(r.t[i]), W-pad, y+62); x.textAlign="left";
       y+=rowH;
     });
+    if(md.length){ y+=40; x.fillStyle=C.muted; x.font="600 28px "+F; x.fillText("Medallas", pad, y); y+=12;
+      md.forEach(m2=>{ y+=46; x.fillStyle=C.ink; x.font="700 27px "+F; const t1=m2.t+": "; x.fillText(t1, pad, y); const w1=x.measureText(t1).width; x.font="500 27px "+F; let d=m2.d; while(d.length>4 && x.measureText(d).width>W-2*pad-w1) d=d.slice(0,-2); if(d!==m2.d) d=d.slice(0,-1)+"…"; x.fillText(d, pad+w1, y); }); y+=24; }
     if(rounds.length){
       y+=40; x.fillStyle=C.muted; x.font="600 28px "+F; x.fillText(mt.categorias? "Por tipo de puntos" : "Ronda a ronda", pad, y); y+=22;
       const colW=(W-2*pad-120)/n;
@@ -2804,10 +2992,15 @@ async function importBundled(){
   try{ const r=await importBiblioteca(b,{silent:true}); lsSet("ml_biblio_import", b.creado); if(r.nuevos) toast(r.nuevos===1? "1 juego ya venía explicado dentro de la app" : r.nuevos+" juegos ya venían explicados dentro de la app"); loadLibrary(); }catch(e){ console.warn(e); }
 }
 async function importFromFile(file){
-  try{ const o=JSON.parse(await file.text()); await importBiblioteca(o); loadLibrary(); if(!$("#vCol").classList.contains("hidden")) renderCol(); }
+  try{ const o=JSON.parse(await file.text());
+    if(o && o.tipo==="mesalista-partida") return await importarPartida(o);
+    if(o && o.v===2 && o.db){ if(confirm("Esto es una copia de seguridad completa. ¿Restaurarla? Sustituye lo que coincida.")){ await MLBackup.restore(JSON.stringify(o)); toast("Copia restaurada"); setTimeout(()=>location.reload(),600); } return; }
+    await importBiblioteca(o); loadLibrary(); if(!$("#vCol").classList.contains("hidden")) renderCol(); }
   catch(e){ toast("Ese archivo no es de Mesa Lista"); }
 }
 
+$("#buscaForm").addEventListener("submit", e=>{ e.preventDefault(); buscarReglas($("#buscaQ").value.trim(), $("#buscaOut")); });
+setTimeout(()=>copiaAutomatica(false), 8000);
 loadLibrary(); colLoad().then(()=>{ importBundled(); prepPaint(); paintBateria(); }); setTimeout(()=>checkUpdate(false), 2500);
 })();
 </script>
