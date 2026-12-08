@@ -93,7 +93,7 @@
         <button class="chip" data-f="nuevo" aria-pressed="false">Sin estrenar</button>
       </div>
       <div class="colgrid" id="colGrid"></div>
-      <div class="colfoot"><a class="pbgg" href="https://boardgamegeek.com" target="_blank">Powered by BGG</a></div>
+      <div class="colfoot"><a class="pbgg" href="https://boardgamegeek.com" target="_blank" aria-label="Powered by BGG, abre BoardGameGeek"><img class="pb-claro" src="img/powered-by-bgg.svg" alt="Powered by BGG" width="137" height="30"><img class="pb-oscuro" src="img/powered-by-bgg-reversed.svg" alt="Powered by BGG" width="137" height="30"></a></div>
     </section>
   </main>
 
@@ -2395,7 +2395,7 @@ function openSettings(first){
   bk.append(el("p","note", window.MLCopia && window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()? "Cada semana se guarda sola una copia en la carpeta Documentos/MesaLista del móvil (se quedan las 4 últimas)."+(ult? " Última: "+new Date(ult).toLocaleDateString("es-ES")+"." : "")+(lsGet("ml_copia_error")? " La última vez no se pudo guardar." : "") : "La copia automática semanal funciona en la app del móvil."));
   const cn=el("button","btn small","Hacer copia ahora"); cn.onclick=async()=>{ cn.disabled=true; const nm=await copiaAutomatica(true); cn.disabled=false; if(nm) toast("Guardada en Documentos/MesaLista: "+nm); }; bk.append(cn);
   c.append(bk);
-  const pw=el("a","pbgg","Powered by BGG"); pw.href="https://boardgamegeek.com"; pw.target="_blank"; c.append(pw);
+  const pw=el("a","pbgg"); pw.innerHTML='<img class="pb-claro" src="img/powered-by-bgg.svg" alt="Powered by BGG" width="137" height="30"><img class="pb-oscuro" src="img/powered-by-bgg-reversed.svg" alt="Powered by BGG" width="137" height="30">'; pw.setAttribute("aria-label","Powered by BGG, abre BoardGameGeek"); pw.href="https://boardgamegeek.com"; pw.target="_blank"; c.append(pw);
   c.append(el("p","note","Datos e imágenes de juegos: BoardGameGeek. Todo se guarda solo en este móvil."));
 }
 $("#btnAjustes").onclick=()=>openSettings(false);
