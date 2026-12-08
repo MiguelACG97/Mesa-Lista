@@ -2,6 +2,20 @@
   "appId": "com.miguelacg.mesalista",
   "appName": "Mesa Lista",
   "webDir": "www",
-  "android": { "allowMixedContent": false },
-  "plugins": { "CapacitorHttp": { "enabled": false } }
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "appReadyTimeout": 15000,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "resetWhenUpdate": true
+    }
+  }
 }

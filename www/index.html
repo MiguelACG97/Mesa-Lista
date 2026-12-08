@@ -1390,6 +1390,16 @@ async function fillCovers(){
   if(coversRunning || !window.MLBgg || !MLBgg.item) return;
   const todo=col.juegos.filter(j=>j.img===undefined); if(!todo.length) return;
   coversRunning=true; let i=0, n=0;
+  if(MLBgg.oficial && MLBgg.oficial()){ // API oficial: pocas peticiones, de 20 en 20
+    try{
+      for(const j of todo){ if(!j.bggId){ try{ const id=await MLBgg.search(j.nombre); if(id) j.bggId=id; else j.img=""; }catch(e){ if(e.code==="bgg_token") throw e; } } }
+      const ids=todo.filter(j=>j.bggId).map(j=>String(j.bggId));
+      for(let k=0;k<ids.length;k+=20){ const o=await MLBgg.items(ids.slice(k,k+20));
+        todo.forEach(j=>{ const it=o[String(j.bggId)]; if(!it) return; j.img=it.img||""; ["minJ","maxJ","tiempo","anio"].forEach(f=>{ if(j[f]==null && it[f]!=null) j[f]=it[f]; }); if(it.expansion && j.expansion==null) j.expansion=true; });
+        lsSet("mesalista_col", col.juegos); renderCol(); }
+    }catch(e){ if(e&&e.code==="bgg_token") toast("BGG no acepta el token: revísalo en Ajustes"); }
+    coversRunning=false; colSave(); return;
+  }
   async function w(){ while(i<todo.length){ const j=todo[i++];
     try{
       if(!j.bggId){ const id=await MLBgg.search(j.nombre); if(id) j.bggId=id; }
@@ -2934,25 +2944,59 @@ function roundRect(x, X, Y, w, h, r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+
 async function checkUpdate(manual){
   const cur=MLUpdate.actual();
   if(!cur){ if(manual) toast("Esta copia no sabe su versión: descarga el APK desde el enlace de siempre"); return null; }
-  if(!manual){ const last=Number(lsGet("ml_upd_check"))||0; if(Date.now()-last<6*3600e3) return paintUpdate(lsGet("ml_upd_ultima")); }
+  if(!manual){ const last=Number(lsGet("ml_upd_check"))||0; if(Date.now()-last<3600e3) return paintUpdate(lsGet("ml_upd_ultima")); }
   try{
+    if(MLOta.disponible()){
+      const info=await MLOta.info(); lsSet("ml_upd_check", Date.now());
+      if(!MLUpdate.esMasNueva(info.version, cur)){ lsSet("ml_upd_ultima", null); paintUpdate(null); if(manual) toast("Tienes la última versión ("+cur+")"); return info.version; }
+      if(info.nativo===window.ML_NATIVO){ // solo cambia la parte web: se actualiza sola
+        lsSet("ml_upd_ultima", null); paintUpdate(null);
+        if(lsGet("ml_ota_listo")!==info.version){
+          if(prep.running){ if(manual) toast("La actualización se baja cuando acabe de preparar juegos"); return info.version; }
+          if(manual) toast("Descargando la versión "+info.version+"…");
+          await MLOta.preparar(info.version); lsSet("ml_ota_listo", info.version);
+        }
+        if(manual) otaBar(info.version);
+        return info.version;
+      }
+      lsSet("ml_upd_ultima", info.version); paintUpdate(info.version, manual); return info.version; // hace falta APK nuevo
+    }
     const u=await MLUpdate.ultima(); lsSet("ml_upd_check", Date.now()); lsSet("ml_upd_ultima", u.version);
     paintUpdate(u.version, manual);
     if(manual && !MLUpdate.esMasNueva(u.version, cur)) toast("Tienes la última versión ("+cur+")");
     return u.version;
-  }catch(e){ if(manual) toast("No pude comprobarlo: ¿hay conexión?"); return null; }
+  }catch(e){ console.warn("actualizar", e); if(manual) toast("No pude comprobarlo: ¿hay conexión?"); return null; }
+}
+function otaBar(ver){
+  const old=$("#updBar"); if(old) old.remove();
+  const bar=el("section","card updbar"); bar.id="updBar";
+  bar.append(el("b",null,"La versión "+ver+" ya está descargada"), el("p","note","Se aplica sola la próxima vez que salgas de la app. Si quieres, aplícala ahora: la app se recarga en un segundo."));
+  const row=el("div","row"); const go=el("button","btn primary small","Aplicar ahora"); go.onclick=()=>MLOta.aplicarYa(); const no=el("button","btn small","Luego"); no.onclick=()=>bar.remove();
+  row.append(go,no); bar.append(row); $("#vHome").prepend(bar);
 }
 function paintUpdate(ver, manual){
   const old=$("#updBar"); if(old) old.remove();
   const cur=MLUpdate.actual(); if(!ver || !cur || !MLUpdate.esMasNueva(ver, cur)) return;
   if(!manual && lsGet("ml_upd_omitida")===ver) return;
   const bar=el("section","card updbar"); bar.id="updBar";
-  bar.append(el("b",null,"Hay una versión nueva de Mesa Lista: "+ver), el("p","note","Tienes la "+cur+". Se instala encima y no pierdes nada."));
-  const row=el("div","row"); const go=el("button","btn primary small","Descargar e instalar"); go.onclick=()=>{ MLUpdate.abrir(); toast("Cuando acabe la descarga, ábrela e instala"); };
+  const nativo=!!(window.MLFondo && MLFondo.instalarApk && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SegundoPlano);
+  bar.append(el("b",null,"Versión nueva de Mesa Lista: "+ver), el("p","note", nativo? "Esta trae cambios por dentro de la app y Android pide confirmar. Pulsa Actualizar, espera a que baje y toca «Instalar». No pierdes nada." : "Tienes la "+cur+". Se instala encima y no pierdes nada."));
+  const st=el("p","note"); st.setAttribute("role","status");
+  const row=el("div","row"); const go=el("button","btn primary small", nativo? "Actualizar" : "Descargar e instalar");
+  go.onclick=async()=>{
+    if(!nativo){ MLUpdate.abrir(); toast("Cuando acabe la descarga, ábrela e instala"); return; }
+    go.disabled=true; st.textContent="Descargando…";
+    try{ const r=await MLFondo.instalarApk(MLUpdate.url, p=>{ st.textContent= p>=0? "Descargando… "+p+" %" : "Descargando…"; });
+      if(r && r.permiso===false) st.textContent="Android pide permiso: activa «Permitir de esta fuente» para Mesa Lista, vuelve y pulsa Actualizar otra vez.";
+      else st.textContent="Toca «Instalar» en la ventana de Android."; }
+    catch(e){ st.textContent="No se pudo descargar. Inténtalo otra vez con conexión."; }
+    go.disabled=false; };
   const no=el("button","btn small","Ahora no"); no.onclick=()=>{ lsSet("ml_upd_omitida", ver); bar.remove(); };
-  row.append(go, no); bar.append(row);
+  row.append(go, no); bar.append(row, st);
   $("#vHome").prepend(bar);
 }
+(function avisoActualizada(){ const cur=MLUpdate.actual(); if(!cur) return; const vista=lsGet("ml_ver_vista"); if(vista && vista!==cur) setTimeout(()=>toast("Mesa Lista se ha actualizado a la "+cur), 1500); lsSet("ml_ver_vista", cur); if(lsGet("ml_ota_listo")===cur) lsSet("ml_ota_listo", null); })();
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") checkUpdate(false); });
 
 /* ---------- tus juegos, dentro de la app ---------- */
 const KV_PREFIJOS=["reglas/","expansiones/","variantes/"];

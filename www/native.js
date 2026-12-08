@@ -343,7 +343,7 @@ async function bggItemsOficial(ids){
   return out;
 }
 async function bggItem(id){
-  if(bggToken()){ try{ const r=(await bggItemsOficial([id]))[id]; if(r) return r; }catch(e){ if(e.code==="bgg_token") throw e; } }
+  if(bggToken()){ const r=(await bggItemsOficial([id]))[id]; return r? Object.assign(r,{img:/pic1657689/.test(r.img)? "" : r.img}) : null; } // con token: solo la API oficial
   const x = await httpGet("https://api.geekdo.com/api/geekitems?objectid="+encodeURIComponent(id)+"&objecttype=thing", "application/json");
   const it = JSON.parse(x.text).item || {};
   const im = (it.images||{}).previewthumb || it.imageurl || "";
@@ -353,7 +353,7 @@ async function bggItem(id){
 async function bggSearch(name){
   if(bggToken()){ try{ const d=await xmlGet("search?type=boardgame&query="+encodeURIComponent(name)); const items=[...d.querySelectorAll("item")];
     const nn=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-    const ex=items.find(i=>nn((i.querySelector("name")||{getAttribute:()=>""}).getAttribute("value"))===nn(name)); const f=ex||items[0]; if(f) return f.getAttribute("id"); }catch(e){} }
+    const ex=items.find(i=>nn((i.querySelector("name")||{getAttribute:()=>""}).getAttribute("value"))===nn(name)); const f=ex||items[0]; return f? f.getAttribute("id") : null; }catch(e){ if(e.code==="bgg_token") throw e; return null; } }
   const x = await httpGet("https://boardgamegeek.com/search/boardgame?q="+encodeURIComponent(name)+"&nosession=1&showcount=5", "application/json");
   const items = (JSON.parse(x.text).items||[]);
   const n = s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
@@ -368,7 +368,8 @@ async function bggDetails(id){
         const links=t=>[...it.querySelectorAll('link[type="'+t+'"]')].map(l=>l.getAttribute("value")).slice(0,12);
         return { desc:clean(v("description")).slice(0,4000), cats:links("boardgamecategory"), mecs:links("boardgamemechanic"), dis:links("boardgamedesigner").slice(0,3),
           minJ:Number(v("minplayers"))||null, maxJ:Number(v("maxplayers"))||null, minT:Number(v("minplaytime"))||null, maxT:Number(v("maxplaytime"))||null, edad:Number(v("minage"))||null, anio:Number(v("yearpublished"))||null,
-          nota:Number(v("statistics ratings average"))||null, peso:Number(v("statistics ratings averageweight"))||null }; } }catch(e){ if(e.code==="bgg_token") throw e; }
+          nota:Number(v("statistics ratings average"))||null, peso:Number(v("statistics ratings averageweight"))||null }; } }catch(e){ throw e; }
+    throw err("bgg","BGG no tiene datos de ese juego.");
   }
   const x=await httpGet("https://api.geekdo.com/api/geekitems?objectid="+encodeURIComponent(id)+"&objecttype=thing","application/json");
   const it=JSON.parse(x.text).item||{}; const L=it.links||{}; const names=k=>(L[k]||[]).map(o=>o.name).filter(Boolean);
@@ -378,7 +379,8 @@ async function bggDetails(id){
     const s=((JSON.parse(y.text).item||{}).stats)||{}; out.nota=Number(s.average)||null; out.peso=Number(s.avgweight)||null; }catch(e){}
   return out;
 }
-window.MLBgg = { collection: bggCollection, item: bggItem, search: bggSearch, details: bggDetails };
+async function bggItems(ids){ if(bggToken()){ const o=await bggItemsOficial(ids); Object.values(o).forEach(r=>{ if(/pic1657689/.test(r.img)) r.img=""; }); return o; } const o={}; for(const id of ids){ try{ o[id]=await bggItem(id); }catch(e){} } return o; }
+window.MLBgg = { collection: bggCollection, item: bggItem, items: bggItems, search: bggSearch, details: bggDetails, oficial: ()=>!!bggToken() };
 
 /* ---------------- enlaces externos y compartir ---------------- */
 document.addEventListener("click", e=>{
@@ -437,6 +439,15 @@ window.MLCopia = {
   }
 };
 
+/* actualizaciones sin reinstalar: el código web nuevo se descarga solo y se aplica al salir de la app */
+if(P.CapacitorUpdater){ try{ P.CapacitorUpdater.notifyAppReady().catch(()=>{}); }catch(e){} }
+window.MLOta = {
+  disponible: ()=>!!(P.CapacitorUpdater && window.ML_NATIVO),
+  async info(){ const r = await httpGet("https://github.com/MiguelACG97/Mesa-Lista/releases/latest/download/web.json", "application/json"); if(r.status!==200) throw err("offline","No pude mirar si hay versión nueva"); return JSON.parse(r.text); },
+  async preparar(version){ const b = await P.CapacitorUpdater.download({url:"https://github.com/MiguelACG97/Mesa-Lista/releases/download/v"+version+"/web.zip", version}); await P.CapacitorUpdater.next({id:b.id}); return b; },
+  async aplicarYa(){ try{ await P.CapacitorUpdater.reload(); }catch(e){} }
+};
+
 /* avisos de versión nueva (GitHub Releases) */
 window.MLUpdate = {
   url: "https://github.com/MiguelACG97/Mesa-Lista/releases/latest/download/MesaLista.apk",
@@ -458,7 +469,8 @@ window.MLFondo = {
   parar(){ if(P.SegundoPlano) P.SegundoPlano.parar().catch(()=>{}); },
   avisar(titulo, texto){ if(P.SegundoPlano) P.SegundoPlano.avisar({titulo, texto}).catch(()=>{}); },
   async estado(){ if(!P.SegundoPlano) return null; try{ return await P.SegundoPlano.estado(); }catch(e){ return null; } },
-  pedirBateria(){ return P.SegundoPlano ? P.SegundoPlano.pedirBateria().catch(()=>{}) : Promise.resolve(); }
+  pedirBateria(){ return P.SegundoPlano ? P.SegundoPlano.pedirBateria().catch(()=>{}) : Promise.resolve(); },
+  async instalarApk(url, onPct){ if(!P.SegundoPlano) throw err("offline","Solo en el móvil"); let h=null; try{ h=await P.SegundoPlano.addListener("apkProgreso", e=>onPct&&onPct(e.pct)); }catch(e){} try{ return await P.SegundoPlano.instalarApk({url}); } finally{ try{ h&&h.remove(); }catch(e){} } }
 };
 /* pantalla siempre encendida mientras haga falta (partida guiada, hoja de puntos, temporizador) */
 window.MLDespierto = (()=>{

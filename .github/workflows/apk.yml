@@ -48,7 +48,12 @@ jobs:
           mkdir -p www/lib
           cp node_modules/pdfjs-dist/build/pdf.min.js node_modules/pdfjs-dist/build/pdf.worker.min.js www/lib/
           cp node_modules/jspdf/dist/jspdf.umd.min.js www/lib/
-          echo "window.ML_VERSION='1.0.${{ github.run_number }}';" > www/version.js
+          NATIVO=$( (sha256sum package-lock.json capacitor.config.json scripts/patch_android.py android-src/*; find android-res -type f | sort | xargs sha256sum) | sha256sum | cut -c1-12 )
+          echo "Parte nativa: $NATIVO"
+          echo "window.ML_VERSION='1.0.${{ github.run_number }}'; window.ML_NATIVO='$NATIVO';" > www/version.js
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"nativo\":\"$NATIVO\"}" > web.json
+          (cd www && zip -qr ../web.zip .)
+          ls -la web.zip web.json
 
       - name: Generar proyecto Android
         run: |
@@ -88,5 +93,8 @@ jobs:
           body: |
             Descarga **MesaLista.apk** en el móvil e instálala.
             Si Android avisa, permite instalar apps de esta fuente.
-          files: MesaLista.apk
+          files: |
+            MesaLista.apk
+            web.zip
+            web.json
           make_latest: true

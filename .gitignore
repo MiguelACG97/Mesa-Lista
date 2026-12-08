@@ -5,3 +5,5 @@ www/lib/
 .hallmark/before/
 .hallmark/*.png
 www/version.js
+web.zip
+web.json

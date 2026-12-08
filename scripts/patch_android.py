@@ -5,7 +5,7 @@ man = os.path.join(root, "app/src/main/AndroidManifest.xml")
 m = open(man, encoding="utf8").read()
 perms = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS",
          "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_DATA_SYNC", "android.permission.WAKE_LOCK",
-         "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "android.permission.ACCESS_WIFI_STATE"]
+         "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "android.permission.ACCESS_WIFI_STATE", "android.permission.REQUEST_INSTALL_PACKAGES"]
 for p in perms:
     if p not in m:
         m = m.replace('<uses-permission android:name="android.permission.INTERNET" />',
