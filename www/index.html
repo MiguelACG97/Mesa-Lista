@@ -2362,7 +2362,11 @@ function openSettings(first){
   bgg.append(el("b",null,"BoardGameGeek (opcional)"), el("p","note","Si BGG te ha dado un token de su API oficial (boardgamegeek.com/applications), pégalo aquí. La app lo usará para tu colección, portadas y datos de los juegos."));
   const bt=el("input","input"); bt.type="password"; bt.autocomplete="off"; bt.placeholder="Token de la API de BGG"; bt.value=MLAjustes.get().bggToken||"";
   const bu=el("input","input"); bu.placeholder="Tu usuario de BGG"; bu.value=MLAjustes.get().bggUser||(window.SEED_COLECCION||{}).usuario||""; bu.autocapitalize="off";
-  const bs=el("button","btn small","Guardar BGG"); bs.onclick=()=>{ MLAjustes.set({bggToken:bt.value.trim(), bggUser:bu.value.trim()}); toast("Datos de BGG guardados"); };
+  const bs=el("button","btn small","Guardar y probar"); bs.onclick=async()=>{ MLAjustes.set({bggToken:bt.value.trim(), bggUser:bu.value.trim()}); if(!bt.value.trim()){ toast("Datos de BGG guardados"); return; }
+    bs.disabled=true; bs.textContent="Probando con BGG…";
+    try{ const n=await MLBggProbar(); toast("Token correcto: BGG responde («"+n+"»). Ya uso la vía oficial"); }
+    catch(e){ toast(e&&e.code==="bgg_token"? "BGG no acepta ese token: cópialo otra vez de Tokens en boardgamegeek.com/applications" : "No pude probarlo: "+((e&&e.message)||"¿hay conexión?")); }
+    bs.disabled=false; bs.textContent="Guardar y probar"; };
   bgg.append(bu, bt, bs); c.append(bgg);
   // tus juegos dentro de la app
   const lib=el("div","stack"); lib.style.borderTop="2px solid var(--line)"; lib.style.paddingTop="12px";

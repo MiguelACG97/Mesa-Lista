@@ -313,7 +313,8 @@ async function bggCollection(username, onMsg){
   await Promise.all([worker(),worker(),worker(),worker()]);
   return out;
 }
-function bggToken(){ return (cfg().bggToken||"").trim(); }
+function bggToken(){ return (cfg().bggToken||"").replace(/^\s*(authorization:\s*)?bearer\s+/i,"").trim(); }
+window.MLBggProbar = async function(){ const d=await xmlGet("thing?id=13"); const n=d.querySelector('item name[type="primary"]'); if(!n) throw err("bgg","BGG no ha devuelto datos"); return n.getAttribute("value"); };
 async function xmlGet(path){
   const url="https://boardgamegeek.com/xmlapi2/"+path; const H=P.CapacitorHttp; const hdr={"Authorization":"Bearer "+bggToken()};
   for(let i=0;i<6;i++){
