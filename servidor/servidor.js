@@ -5,7 +5,10 @@
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const DIR = __dirname, DATOS = path.join(DIR, "datos");
 const API = process.env.MESALISTA_API || "https://generativelanguage.googleapis.com/v1beta";
-const VERSION = 1;
+const VERSION = 2;
+/* Windows con IPv6 roto o con VPN (Tailscale): probar primero IPv4 y no quedarse colgado */
+try{ require("dns").setDefaultResultOrder("ipv4first"); }catch(e){}
+try{ const net = require("net"); net.setDefaultAutoSelectFamily(true); net.setDefaultAutoSelectFamilyAttemptTimeout(500); }catch(e){}
 
 /* ---------- configuración ---------- */
 function leerConfig(){
@@ -44,10 +47,17 @@ const F_ESTADO = path.join(DATOS, "estado.json");
 const est = Object.assign({modo: "fav", juegos: [], hechos: {}, fallos: {}, modelo: "", uso: {}}, leerJson(F_ESTADO, {}));
 const guardarEstado = () => escribirJson(F_ESTADO, est);
 function usoHoy(){ const d = new Date().toISOString().slice(0, 10); if(!est.uso[d]){ est.uso = {[d]: {busquedas: 0, llamadas: 0}}; } return est.uso[d]; }
+if(est.vServidor !== VERSION){ Object.keys(est.fallos).forEach(k => { if(est.fallos[k].estado === "error") delete est.fallos[k]; }); est.vServidor = VERSION; }
 const vivo = {preparando: null, mensaje: "", pausaHasta: 0, ultimoSync: 0};
 
 /* ---------- Gemini (igual que en la app) ---------- */
 function err(code, message){ const e = new Error(message || code); e.code = code; return e; }
+function causa(e){ const c = e && e.cause; return (c && (c.code || c.message)) || (e && (e.name === "TimeoutError" ? "tiempo agotado" : e.message)) || "desconocida"; }
+/* cualquier fallo de red es «sin conexión»: nunca culpa al juego */
+async function red(url, opts){
+  try{ return await fetch(url, opts); }
+  catch(e){ throw err("offline", "No llego a Google (" + causa(e) + ")"); }
+}
 function elegirModelo(lista){
   const names = lista.map(m => m.name.replace(/^models\//, "")).filter(n => /flash/.test(n) && !/(lite|image|tts|live|audio|embed|exp|thinking|8b|native)/.test(n));
   const score = n => { const v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0"); return v * 10 - (/preview/.test(n) ? 3 : 0) - (/-\d{3}$/.test(n) ? 1 : 0); };
@@ -55,27 +65,31 @@ function elegirModelo(lista){
   return names[0] || "gemini-2.5-flash";
 }
 async function listarModelos(){
-  const r = await fetch(API + "/models?pageSize=200", {headers: {"x-goog-api-key": cfg.geminiKey}, signal: AbortSignal.timeout(30000)});
+  const r = await red(API + "/models?pageSize=200", {headers: {"x-goog-api-key": cfg.geminiKey}, signal: AbortSignal.timeout(30000)});
   if([400, 401, 403].includes(r.status)) throw err("bad_key", "La clave de Gemini no es válida.");
   if(!r.ok) throw err("unavailable", "Gemini no responde (" + r.status + ").");
   return ((await r.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent"));
 }
 async function gemini({prompt, json = false, search = false}){
-  if(!est.modelo){ est.modelo = elegirModelo(await listarModelos()); guardarEstado(); log("Modelo de Gemini:", est.modelo); }
+  if(!est.modelo){
+    try{ est.modelo = elegirModelo(await listarModelos()); }
+    catch(e){ if(e.code === "bad_key") throw e; est.modelo = "gemini-2.5-flash"; log("No pude listar los modelos (" + e.message + "): uso " + est.modelo); }
+    guardarEstado(); log("Modelo de Gemini:", est.modelo);
+  }
   const body = {contents: [{role: "user", parts: [{text: prompt}]}]};
   if(search) body.tools = [{google_search: {}}];
   if(json && !search) body.generationConfig = {responseMimeType: "application/json"};
-  let r = null, ultimo = 0;
+  let r = null, ultimo = 0, fallo = null;
   for(let i = 0; i < 3; i++){
     r = await fetch(API + "/models/" + encodeURIComponent(est.modelo) + ":generateContent", {
       method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey}, body: JSON.stringify(body), signal: AbortSignal.timeout(240000)
-    }).catch(() => null);
+    }).catch(e => { fallo = e; return null; });
     if(!r){ ultimo = 0; await sleep(2000); continue; }
     ultimo = r.status;
     if(r.status === 500 || r.status === 503){ await sleep(1500 * (i + 1)); continue; }
     break;
   }
-  if(!r) throw err("offline", "Sin conexión a internet.");
+  if(!r) throw err("offline", "No llego a Google (" + causa(fallo) + ")");
   if(r.status === 429) throw err("rate_limited", "Gemini pide esperar.");
   if([400, 401, 403].includes(r.status)){
     let m = ""; try{ m = (await r.json()).error.message; }catch(e){}
@@ -196,6 +210,7 @@ async function explicar(nombre, regla){
 /* ---------- cola de trabajo ---------- */
 const D_EXPL = path.join(DATOS, "explicaciones");
 function pendientes(){
+  Object.keys(est.fallos).forEach(k => { const f = est.fallos[k]; if(f.estado === "error" && Date.now() - (f.cuando || 0) > 3600000) delete est.fallos[k]; });
   const soloFav = est.modo === "fav";
   return est.juegos.filter(j => !j.expansion && !j.tiene && !j.omitido && !est.hechos[slug(j.nombre)] && !est.fallos[slug(j.nombre)] && (!soloFav || j.fav))
     .sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
@@ -228,7 +243,7 @@ async function bucle(){
           if(seguidos429 >= (cfg.pago ? 5 : 2)){ vivo.pausaHasta = Date.now() + 3600000; vivo.mensaje = "Gemini ha llegado a su límite. Reintento en una hora."; log(vivo.mensaje); seguidos429 = 0; }
           else { vivo.mensaje = "Gemini pide una pausa de un minuto."; await sleep(65000); }
         }else if(e.code === "bad_key"){ vivo.pausaHasta = Date.now() + 600000; vivo.mensaje = "La clave de Gemini no es válida. Corrígela en config.json."; log(vivo.mensaje); }
-        else if(e.code === "offline"){ vivo.pausaHasta = Date.now() + 120000; vivo.mensaje = "Sin conexión. Reintento en 2 minutos."; log(vivo.mensaje); }
+        else if(e.code === "offline"){ vivo.pausaHasta = Date.now() + 120000; vivo.mensaje = e.message + ". Reintento en 2 minutos."; log(vivo.mensaje); }
         else{
           intentos[k] = (intentos[k] || 0) + 1;
           log("Fallo con", j.nombre + " (" + intentos[k] + "):", e.message);
@@ -312,7 +327,8 @@ const servidor = http.createServer(async (req, res) => {
 
 /* arranque */
 for(const d of [D_REGLAS, D_EXPL]) fs.mkdirSync(d, {recursive: true});
-servidor.listen(cfg.puerto, "0.0.0.0", () => { log("Servidor de Mesa Lista en el puerto " + cfg.puerto + (cfg.pago ? " (plan de pago)" : " (plan gratis)")); setTimeout(bucle, 2000); });
+servidor.listen(cfg.puerto, "0.0.0.0", () => { log("Servidor de Mesa Lista en el puerto " + cfg.puerto + (cfg.pago ? " (plan de pago)" : " (plan gratis)")); setTimeout(bucle, 2000);
+  setTimeout(async () => { try{ await listarModelos(); log("Conexión con Gemini correcta."); }catch(e){ log("Prueba de conexión con Gemini fallida: " + e.message); } }, 500); });
 servidor.on("error", e => { log("No puedo abrir el puerto " + cfg.puerto + ": " + e.message); process.exit(1); });
 process.on("uncaughtException", e => log("Error no controlado:", e.stack || e.message));
 process.on("unhandledRejection", e => log("Promesa rechazada:", e && e.message));
