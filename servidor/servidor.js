@@ -5,7 +5,7 @@
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const DIR = __dirname, DATOS = path.join(DIR, "datos");
 const API = process.env.MESALISTA_API || "https://generativelanguage.googleapis.com/v1beta";
-const VERSION = 3;
+const VERSION = 4;
 /* Windows con IPv6 roto o con VPN (Tailscale): probar primero IPv4 y no quedarse colgado */
 try{ require("dns").setDefaultResultOrder("ipv4first"); }catch(e){}
 
@@ -122,7 +122,8 @@ async function gemini({prompt, json = false, search = false}){
     throw err("bad_request", m || ("Error " + r.status));
   }
   if(r.status === 404){ est.modelo = ""; guardarEstado(); throw err("bad_request", "Modelo no disponible: reintento con otro."); }
-  if(!r.ok) throw err("unavailable", "Gemini no responde (" + ultimo + ").");
+  if(r.status === 402){ let m = ""; try{ m = (await r.json()).error.message; }catch(e){} throw err("sin_saldo", "Gemini pide pago (402)" + (m ? ": " + String(m).slice(0, 200) : "") + ". Revisa la facturación o el saldo de tu clave en Google AI Studio"); }
+  if(!r.ok){ let m = ""; try{ m = (await r.json()).error.message; }catch(e){} throw err("unavailable", "Gemini no responde (" + (r.status || ultimo) + ")" + (m ? ": " + String(m).slice(0, 160) : "") + "."); }
   const u = usoHoy(); if(search) u.busquedas++; else u.llamadas++; guardarEstado();
   const j = await r.json(); const cand = (j.candidates || [])[0];
   if(!cand) throw err("blocked", "Gemini no ha devuelto respuesta.");
@@ -266,7 +267,8 @@ async function bucle(){
           seguidos429++;
           if(seguidos429 >= (cfg.pago ? 5 : 2)){ vivo.pausaHasta = Date.now() + 3600000; vivo.mensaje = "Gemini ha llegado a su límite. Reintento en una hora."; log(vivo.mensaje); seguidos429 = 0; }
           else { vivo.mensaje = "Gemini pide una pausa de un minuto."; await sleep(65000); }
-        }else if(e.code === "bad_key"){ vivo.pausaHasta = Date.now() + 600000; vivo.mensaje = "La clave de Gemini no es válida. Corrígela en config.json."; log(vivo.mensaje); }
+        }else if(e.code === "sin_saldo"){ vivo.pausaHasta = Date.now() + 1800000; vivo.mensaje = e.message + ". Reintento en 30 minutos."; log(vivo.mensaje); }
+        else if(e.code === "bad_key"){ vivo.pausaHasta = Date.now() + 600000; vivo.mensaje = "La clave de Gemini no es válida. Corrígela en config.json."; log(vivo.mensaje); }
         else if(e.code === "offline"){ vivo.pausaHasta = Date.now() + 120000; vivo.mensaje = e.message + ". Reintento en 2 minutos."; log(vivo.mensaje); }
         else{
           intentos[k] = (intentos[k] || 0) + 1;
@@ -298,7 +300,7 @@ function leerCuerpo(req){
 function resumen(){
   const base = est.juegos.filter(j => !j.expansion); const p = pendientes();
   const u = usoHoy();
-  return {version: VERSION, preparando: vivo.preparando, mensaje: vivo.mensaje, pausadoHasta: vivo.pausaHasta > Date.now() ? vivo.pausaHasta : 0,
+  return {version: VERSION, preparando: vivo.pausaHasta > Date.now() ? null : vivo.preparando, mensaje: vivo.mensaje, pausadoHasta: vivo.pausaHasta > Date.now() ? vivo.pausaHasta : 0,
     modo: est.modo, juegos: base.length, listosEnServidor: Object.keys(est.hechos).length, enCola: p.length,
     sinReglamento: Object.values(est.fallos).filter(f => f.estado === "sin_reglamento").length, conError: Object.values(est.fallos).filter(f => f.estado === "error").length,
     segundosPorJuego: cfg.pago ? 25 : 55, hoy: u, pago: !!cfg.pago, modelo: est.modelo};
