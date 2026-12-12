@@ -5,10 +5,10 @@
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const DIR = __dirname, DATOS = path.join(DIR, "datos");
 const API = process.env.MESALISTA_API || "https://generativelanguage.googleapis.com/v1beta";
-const VERSION = 2;
+const VERSION = 3;
 /* Windows con IPv6 roto o con VPN (Tailscale): probar primero IPv4 y no quedarse colgado */
 try{ require("dns").setDefaultResultOrder("ipv4first"); }catch(e){}
-try{ const net = require("net"); net.setDefaultAutoSelectFamily(true); net.setDefaultAutoSelectFamilyAttemptTimeout(500); }catch(e){}
+
 
 /* ---------- configuración ---------- */
 function leerConfig(){
@@ -53,10 +53,34 @@ const vivo = {preparando: null, mensaje: "", pausaHasta: 0, ultimoSync: 0};
 /* ---------- Gemini (igual que en la app) ---------- */
 function err(code, message){ const e = new Error(message || code); e.code = code; return e; }
 function causa(e){ const c = e && e.cause; return (c && (c.code || c.message)) || (e && (e.name === "TimeoutError" ? "tiempo agotado" : e.message)) || "desconocida"; }
-/* cualquier fallo de red es «sin conexión»: nunca culpa al juego */
-async function red(url, opts){
-  try{ return await fetch(url, opts); }
-  catch(e){ throw err("offline", "No llego a Google (" + causa(e) + ")"); }
+/* Conexión propia con el módulo https de Node (más fiable que fetch en algunos Windows):
+   primero IPv4 y, si no llega a conectar, IPv6. Cualquier fallo de red es «sin conexión»: nunca culpa al juego. */
+const https = require("https");
+function unaVez(url, o, family){
+  return new Promise((ok, ko) => {
+    const u = new URL(url); const mod = u.protocol === "http:" ? http : https; let conectado = false, fin = false;
+    const cabeceras = Object.assign({}, o.headers); if(o.body) cabeceras["Content-Length"] = Buffer.byteLength(o.body);
+    const req = mod.request({hostname: u.hostname, port: u.port || (u.protocol === "http:" ? 80 : 443), path: u.pathname + u.search, method: o.method || "GET", headers: cabeceras, family, agent: false}, res => {
+      const trozos = []; res.on("data", d => trozos.push(d));
+      res.on("end", () => { if(fin) return; fin = true; clearTimeout(t); const txt = Buffer.concat(trozos).toString("utf8");
+        ok({status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300, text: async () => txt, json: async () => JSON.parse(txt)}); });
+      res.on("error", e => { if(!fin){ fin = true; clearTimeout(t); e.conectado = true; ko(e); } });
+    });
+    const parar = (msg, code) => { if(fin) return; fin = true; clearTimeout(t); const e = new Error(msg); e.code = code; e.conectado = conectado; ko(e); req.destroy(); };
+    const t = setTimeout(() => { if(!conectado) parar("no conecta", "ETIMEDOUT"); }, 15000);
+    req.on("socket", s => s.on("connect", () => { conectado = true; clearTimeout(t); }));
+    req.setTimeout(o.timeout || 30000, () => parar("tiempo agotado", "ETIMEDOUT"));
+    req.on("error", e => { if(fin) return; fin = true; clearTimeout(t); e.conectado = conectado; ko(e); });
+    if(o.body) req.write(o.body); req.end();
+  });
+}
+async function red(url, o){
+  o = o || {}; let primero = null;
+  for(const fam of [4, 0]){
+    try{ return await unaVez(url, o, fam); }
+    catch(e){ primero = primero || e; if(e.conectado) break; }
+  }
+  throw err("offline", "No llego a Google (" + ((primero && (primero.code || primero.message)) || "desconocida") + ")");
 }
 function elegirModelo(lista){
   const names = lista.map(m => m.name.replace(/^models\//, "")).filter(n => /flash/.test(n) && !/(lite|image|tts|live|audio|embed|exp|thinking|8b|native)/.test(n));
@@ -65,7 +89,7 @@ function elegirModelo(lista){
   return names[0] || "gemini-2.5-flash";
 }
 async function listarModelos(){
-  const r = await red(API + "/models?pageSize=200", {headers: {"x-goog-api-key": cfg.geminiKey}, signal: AbortSignal.timeout(30000)});
+  const r = await red(API + "/models?pageSize=200", {headers: {"x-goog-api-key": cfg.geminiKey}, timeout: 30000});
   if([400, 401, 403].includes(r.status)) throw err("bad_key", "La clave de Gemini no es válida.");
   if(!r.ok) throw err("unavailable", "Gemini no responde (" + r.status + ").");
   return ((await r.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent"));
@@ -81,15 +105,15 @@ async function gemini({prompt, json = false, search = false}){
   if(json && !search) body.generationConfig = {responseMimeType: "application/json"};
   let r = null, ultimo = 0, fallo = null;
   for(let i = 0; i < 3; i++){
-    r = await fetch(API + "/models/" + encodeURIComponent(est.modelo) + ":generateContent", {
-      method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey}, body: JSON.stringify(body), signal: AbortSignal.timeout(240000)
+    r = await red(API + "/models/" + encodeURIComponent(est.modelo) + ":generateContent", {
+      method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey}, body: JSON.stringify(body), timeout: 240000
     }).catch(e => { fallo = e; return null; });
     if(!r){ ultimo = 0; await sleep(2000); continue; }
     ultimo = r.status;
     if(r.status === 500 || r.status === 503){ await sleep(1500 * (i + 1)); continue; }
     break;
   }
-  if(!r) throw err("offline", "No llego a Google (" + causa(fallo) + ")");
+  if(!r) throw err("offline", (fallo && fallo.message) || "No llego a Google");
   if(r.status === 429) throw err("rate_limited", "Gemini pide esperar.");
   if([400, 401, 403].includes(r.status)){
     let m = ""; try{ m = (await r.json()).error.message; }catch(e){}
