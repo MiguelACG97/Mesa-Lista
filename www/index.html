@@ -1365,7 +1365,7 @@ function addGames(list){
     col.juegos.push(Object.assign({id:newId(), añadido:Date.now()}, g, {nombre:String(g.nombre).trim()}));
     added++;
   }
-  colSave();
+  colSave(); if(added) srvSyncSoon();
   return {added,dup};
 }
 function linkExplained(title, docId){
@@ -1523,7 +1523,7 @@ async function openExplained(id, name){
 /* ---- cola de análisis ---- */
 function queueState(j){
   if(j.expansion) return null;
-  if(prep.current===j.id) return "ahora";
+  if(prep.current===j.id || (srv.estado && srv.estado.preparando===j.nombre && !j.explicadoId)) return "ahora";
   if(j.explicadoId) return "hecho";
   if(j.prep==="sin_reglamento") return "sin";
   if(j.prep==="omitido") return "omitido";
@@ -1545,14 +1545,54 @@ function renderQueue(){
     box.append(el("h4","qhead",QLABEL[st]+" ("+list.length+")"));
     const ul=el("ul","qlist");
     list.forEach(j=>{ const li=el("li","q-"+st); li.append(smallAv(j.nombre,j), el("span",null,j.nombre));
-      if(["cola","colafav","espera"].includes(st)){ const b=el("button","btn small","Quitar"); b.onclick=()=>{ j.prep="omitido"; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
-      if(["omitido","sin","error"].includes(st)){ const b=el("button","btn small", st==="omitido"? "Volver a la cola" : "Reintentar"); b.onclick=()=>{ delete j.prep; delete j.prepErr; colSave(); renderQueue(); prepPaint(); }; li.append(b); }
+      if(["cola","colafav","espera"].includes(st)){ const b=el("button","btn small","Quitar"); b.onclick=()=>{ j.prep="omitido"; colSave(); renderQueue(); prepPaint(); srvSyncSoon(); }; li.append(b); }
+      if(["omitido","sin","error"].includes(st)){ const b=el("button","btn small", st==="omitido"? "Volver a la cola" : "Reintentar"); b.onclick=()=>{ delete j.prep; delete j.prepErr; colSave(); renderQueue(); prepPaint(); srvSyncSoon(); }; li.append(b); }
       if(st==="sin"){ const b=el("button","btn small","Manual de BGG"); b.onclick=()=>openBggManual(j.nombre); li.append(b); }
       if(st==="ahora") li.append(el("small",null,"…"));
       ul.append(li); });
     box.append(ul); });
 }
 document.addEventListener("toggle", e=>{ if(e.target && e.target.id==="queueBox") renderQueue(); }, true);
+
+/* ---- servidor en tu ordenador: él prepara, la app recoge ---- */
+const srv={estado:null, ok:false, ultimo:0, ocupado:false, error:"", t:null};
+function srvActivo(){ return !!(window.MLSrv && MLSrv.conf()); }
+function srvConectado(){ return srvActivo() && srv.ok && Date.now()-srv.ultimo<15*60000; }
+function srvSyncSoon(){ if(!srvActivo()) return; clearTimeout(srv.t); srv.t=setTimeout(()=>srvSync({callado:true}), 2500); }
+async function srvSync(opts){
+  opts=opts||{};
+  if(!srvActivo()) return null;
+  if(srv.ocupado) return null;
+  srv.ocupado=true;
+  try{
+    const reglas=[]; try{ (await MLKV.list("reglas/")).forEach(([k,d])=>{ if(d && /^pdf/.test(d.origen||"")) reglas.push({slug:k.slice(7), origen:d.origen, len:String(d.texto||"").length}); }); }catch(e){}
+    const reintentar=col.juegos.filter(j=>j.srvFallo && !j.prep).map(j=>j.nombre);
+    const body={modo:prepModo(), reglas, reintentar, juegos:col.juegos.map(j=>({nombre:j.nombre, bggId:j.bggId||null, fav:!!j.fav, expansion:!!j.expansion, tiene:!!j.explicadoId, omitido:j.prep==="omitido"}))};
+    const r=await MLSrv.http("POST","/sync",body,{largo:true});
+    srv.ok=true; srv.ultimo=Date.now(); srv.estado=r.estado||null; srv.error="";
+    col.juegos.forEach(j=>{ if(j.srvFallo && !j.prep) delete j.srvFallo; });
+    let cambios=false;
+    for(const f of arr(r.fallos)){ const j=findGame(f.nombre); if(j && !j.explicadoId && !j.prep){ j.prep=f.estado; j.srvFallo=true; cambios=true; } }
+    const antes=col.juegos.filter(j=>j.explicadoId).length;
+    const trae=arr(r.biblioteca&&r.biblioteca.juegos).length;
+    if(trae) await importBiblioteca(r.biblioteca,{silent:true});
+    const nuevos=col.juegos.filter(j=>j.explicadoId).length-antes;
+    const pedir=arr(r.pedirReglas);
+    if(pedir.length){ const docs=[]; for(const sl of pedir){ try{ const d=await MLKV.get("reglas/"+sl); if(d) docs.push({slug:sl, doc:d}); }catch(e){} } if(docs.length) await MLSrv.http("POST","/reglas",{docs},{largo:true}); }
+    if(cambios) colSave();
+    if(nuevos>0){ renderCol(); loadLibrary(); if(!opts.callado || nuevos>0) toast(nuevos===1? "Tu ordenador ha preparado 1 juego" : "Tu ordenador ha preparado "+nuevos+" juegos"); }
+    prepPaint(); renderQueue();
+    srv.ocupado=false;
+    if(trae>=12) return srvSync(opts); // quedan más listos: sigue
+    return r;
+  }catch(e){
+    srv.ok=false; srv.error=(e&&e.message)||"No llego al servidor"; prepPaint();
+    if(!opts.callado) toast(srv.error);
+    return null;
+  }finally{ srv.ocupado=false; }
+}
+setInterval(()=>{ if(document.visibilityState==="visible" && srvActivo()) srvSync({callado:true}); }, 180000);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && srvActivo()) srvSync({callado:true}); });
 
 /* ---- preparar la colección por adelantado ---- */
 const prep={running:false, stop:false};
@@ -1563,11 +1603,12 @@ function prepTodo(){ const fav=prepModo()==="fav";
   return col.juegos.filter(j=>!j.expansion && !j.explicadoId && !["sin_reglamento","omitido","error"].includes(j.prep) && (!fav || j.fav))
     .sort((a,b)=>(b.fav?1:0)-(a.fav?1:0)); }
 function paintModo(){ const m=prepModo(); $("#prepModo").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===m)); }
-$("#prepModo").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; lsSet("ml_prep_modo", b.dataset.m); paintModo(); prepPaint(); });
+$("#prepModo").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; lsSet("ml_prep_modo", b.dataset.m); paintModo(); prepPaint(); srvSyncSoon(); });
 /* favoritos: si marcas uno sin explicar, entra en la cola */
 function favCambiado(j){
   if(j.fav && !j.explicadoId && j.prep){ delete j.prep; delete j.prepErr; } // al marcarlo favorito vuelve a la cola aunque antes fallara o lo quitaras
-  colSave(); prepPaint();
+  colSave(); prepPaint(); srvSyncSoon();
+  if(srvActivo()) return;
   if(j.fav && !j.explicadoId && !j.expansion && MLAjustes.get().key){
     if(prep.running) toast("Añadido a la cola: va antes que los demás");
     else if(prepModo()==="fav"){ toast("Lo preparo ya, que es favorito"); prepareCollection(); }
@@ -1595,6 +1636,13 @@ function prepPaint(msg){
     if(!n) est.textContent= (u.llamadas+u.busquedas)? "Hoy llevas "+u.llamadas+" llamadas y "+u.busquedas+" búsquedas a Gemini." : "";
     else { const min=Math.max(1, Math.round(n*(pago? 25 : 55)/60)); const tt= min<90? "unos "+min+" minutos" : "unas "+(Math.round(min/6)/10).toString().replace(".",",")+" horas";
       est.textContent=(prep.running? "Quedan ":"Son ")+n+(n===1?" juego":" juegos")+": hasta "+(2*n)+" llamadas a Gemini (1 búsqueda del reglamento y 1 explicación por juego; los que ya tienen reglamento guardado gastan una) y "+tt+"."+(pago? "" : " En el plan gratis Gemini para al llegar a su límite diario y sigo al día siguiente.")+" Hoy llevas "+(u.llamadas+u.busquedas)+"."; } }
+  if(srvConectado() && !prep.running){
+    const e=srv.estado||{};
+    st.textContent = e.preparando? "Tu ordenador está preparando «"+e.preparando+"». "+hechos+" de "+base.length+" listos." : e.mensaje? e.mensaje : hechos+" de "+base.length+" juegos preparados"+(e.enCola? ". En cola en tu ordenador: "+e.enCola+"." : ". Todo listo.");
+    if(!prep.reintentar) b.textContent = "Preguntar a mi ordenador";
+    b.disabled=false;
+    if(est){ const min=Math.max(1, Math.round((e.enCola||0)*(e.segundosPorJuego||55)/60)); est.textContent = e.enCola? "Quedan "+e.enCola+" juegos, unos "+min+" minutos. Tu ordenador sigue aunque cierres la app: los recoges al abrirla." : "Conectada con tu ordenador. Hoy lleva "+((e.hoy||{}).llamadas||0)+" llamadas y "+((e.hoy||{}).busquedas||0)+" búsquedas a Gemini."; }
+  } else if(srvActivo() && !prep.running && srv.error){ if(est) est.textContent="Tu ordenador no responde ahora ("+srv.error+"). Si pulsas el botón, el móvil lo prepara."; }
   renderQueue();
 }
 async function saveExplanationFor(j, g){
@@ -1604,6 +1652,11 @@ async function saveExplanationFor(j, g){
   j.explicadoId=id; colSave(); buscaIdx=null;
 }
 async function prepareCollection(){
+  if(srvActivo() && !prep.running){
+    toast("Hablando con tu ordenador…"); const r=await srvSync({});
+    if(r){ const e=r.estado||{}; toast(e.enCola? "Tu ordenador sigue con ello: quedan "+e.enCola : "Tu ordenador no tiene nada pendiente"); return; }
+    if(!confirm("No llego a tu ordenador. ¿Lo preparo con el móvil mientras tanto?")) return;
+  }
   if(prep.running){ prep.stop=true; lsSet("ml_prep_activo", false); prepPaint("Pausando cuando acabe este juego…"); return; }
   if(!MLAjustes.get().key){ openSettings(true); return; }
   if(!libRef()){ toast("Espera un segundo y vuelve a pulsar"); return; }
@@ -1651,7 +1704,7 @@ async function prepLoop(sumar, total0){
   if(!prepTodo().length) lsSet("ml_prep_activo", false);
   prepPaint(prep.stop? "En pausa." : undefined); loadLibrary();
 }
-setTimeout(()=>{ if(!prep.running && lsGet("ml_prep_activo") && MLAjustes.get().key && prepTodo().length) prepareCollection(); }, 6000);
+setTimeout(()=>{ if(!srvActivo() && !prep.running && lsGet("ml_prep_activo") && MLAjustes.get().key && prepTodo().length) prepareCollection(); }, 6000);
 
 /* ---- IA: completar datos ---- */
 async function enrich(items){
@@ -2378,6 +2431,20 @@ function openSettings(first){
     catch(e){ toast(e&&e.code==="bgg_token"? "BGG no acepta ese token: cópialo otra vez de Tokens en boardgamegeek.com/applications" : "No pude probarlo: "+((e&&e.message)||"¿hay conexión?")); }
     bs.disabled=false; bs.textContent="Guardar y probar"; };
   bgg.append(bu, bt, bs); c.append(bgg);
+  // servidor en tu ordenador
+  const sv=el("div","stack"); sv.style.borderTop="2px solid var(--line)"; sv.style.paddingTop="12px";
+  sv.append(el("b",null,"Servidor en tu ordenador (opcional)"), el("p","note","Si tienes instalado el servidor de Mesa Lista en tu PC, él prepara los juegos con Gemini y la app solo los recoge al abrirla. En el PC verás la dirección y la clave."));
+  const su=el("input","input"); su.placeholder="Dirección, por ejemplo 192.168.1.20:8787"; su.autocapitalize="off"; su.value=MLAjustes.get().srvUrl||"";
+  const sk=el("input","input"); sk.type="password"; sk.autocomplete="off"; sk.placeholder="Clave del servidor"; sk.value=MLAjustes.get().srvClave||"";
+  const ss=el("p","note"); if(srvConectado()){ const e=srv.estado||{}; ss.textContent="Conectado. "+(e.enCola||0)+" en cola en tu ordenador."; }
+  const sr=el("div","row"); const sb=el("button","btn small","Guardar y probar"); const sq=el("button","btn small","Quitar");
+  sb.onclick=async()=>{ const u=su.value.trim(), k2=sk.value.trim(); if(!u||!k2){ ss.textContent="Escribe la dirección y la clave."; return; }
+    sb.disabled=true; ss.textContent="Probando…";
+    try{ const e=await MLSrv.probar(u,k2); MLAjustes.set({srvUrl:u, srvClave:k2}); ss.textContent="Conectado. "+(e.juegos||0)+" juegos conocidos, "+(e.enCola||0)+" en cola."; toast("Servidor conectado"); srvSync({callado:true}); }
+    catch(x){ ss.textContent=(x&&x.message)||"No he podido conectar."; }
+    sb.disabled=false; };
+  sq.onclick=()=>{ MLAjustes.set({srvUrl:"", srvClave:""}); su.value=""; sk.value=""; srv.ok=false; srv.estado=null; ss.textContent="Servidor quitado: la app vuelve a preparar los juegos sola."; prepPaint(); };
+  sr.append(sb, sq); sv.append(su, sk, ss, sr); c.append(sv);
   // tus juegos dentro de la app
   const lib=el("div","stack"); lib.style.borderTop="2px solid var(--line)"; lib.style.paddingTop="12px";
   const nEx=col.juegos.filter(j=>j.explicadoId).length;
@@ -3049,7 +3116,7 @@ async function importFromFile(file){
 
 $("#buscaForm").addEventListener("submit", e=>{ e.preventDefault(); buscarReglas($("#buscaQ").value.trim(), $("#buscaOut")); });
 setTimeout(()=>copiaAutomatica(false), 8000);
-loadLibrary(); colLoad().then(()=>{ importBundled(); prepPaint(); paintBateria(); }); setTimeout(()=>checkUpdate(false), 2500);
+loadLibrary(); colLoad().then(()=>{ importBundled(); prepPaint(); paintBateria(); setTimeout(()=>srvSync({callado:true}), 3000); }); setTimeout(()=>checkUpdate(false), 2500);
 })();
 </script>
 </body>

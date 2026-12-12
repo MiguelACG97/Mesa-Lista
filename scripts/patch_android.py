@@ -55,6 +55,9 @@ if "WRITE_EXTERNAL_STORAGE" not in m:
     m = m.replace("<application", '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application', 1)
 if "requestLegacyExternalStorage" not in m:
     m = m.replace("<application", '<application android:requestLegacyExternalStorage="true"', 1)
+# el servidor del ordenador de casa se llama por http (red local o Tailscale)
+if "usesCleartextTraffic" not in m:
+    m = m.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
 if 'android:hardwareAccelerated' not in m:
     m = m.replace('<application', '<application\n        android:hardwareAccelerated="true"', 1)
 open(man, "w", encoding="utf8").write(m)

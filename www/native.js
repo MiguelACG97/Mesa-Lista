@@ -314,6 +314,29 @@ async function bggCollection(username, onMsg){
   return out;
 }
 function bggToken(){ return (cfg().bggToken||"").replace(/^\s*(authorization:\s*)?bearer\s+/i,"").trim(); }
+/* ---------------- servidor en tu ordenador ---------------- */
+window.MLSrv = {
+  conf(){ const c=cfg(); const u=String(c.srvUrl||"").trim().replace(/\/+$/,""); return u && c.srvClave ? {url:/^https?:\/\//i.test(u)? u : "http://"+u, clave:String(c.srvClave).trim()} : null; },
+  async http(metodo, ruta, cuerpo, opts){
+    opts=opts||{}; const c=opts.conf||this.conf(); if(!c) throw err("sin_servidor","Falta la dirección del servidor.");
+    const headers={"x-clave":c.clave}; if(cuerpo) headers["Content-Type"]="application/json";
+    const url=c.url+ruta; const CH=P.CapacitorHttp||(Cap&&Cap.Plugins&&Cap.Plugins.CapacitorHttp);
+    let status, data;
+    try{
+      if(isNative && CH && CH.request){ const r=await CH.request({url, method:metodo, headers, data:cuerpo||undefined, connectTimeout:8000, readTimeout:opts.largo?120000:20000, responseType:"json"}); status=r.status; data=r.data; if(typeof data==="string"){ try{ data=JSON.parse(data); }catch(e){} } }
+      else{ const r=await fetch(url,{method:metodo, headers, body:cuerpo? JSON.stringify(cuerpo):undefined, signal:AbortSignal.timeout(opts.largo?120000:20000)}); status=r.status; try{ data=await r.json(); }catch(e){ data=null; } }
+    }catch(e){ throw err("sin_conexion","No llego al servidor: ¿está encendido y en la misma red (o con Tailscale)?"); }
+    if(status===401) throw err("clave","La clave del servidor no coincide.");
+    if(status<200||status>=300) throw err("servidor","El servidor ha respondido con un error ("+status+").");
+    return data;
+  },
+  async probar(url, clave){
+    const c={url:/^https?:\/\//i.test(url)? url.replace(/\/+$/,"") : "http://"+url.replace(/\/+$/,""), clave};
+    const p=await this.http("GET","/ping",null,{conf:c}); if(!p||p.app!=="mesalista") throw err("servidor","Ahí no hay un servidor de Mesa Lista.");
+    return this.http("GET","/estado",null,{conf:c});
+  }
+};
+
 window.MLBggProbar = async function(){ const d=await xmlGet("thing?id=13"); const n=d.querySelector('item name[type="primary"]'); if(!n) throw err("bgg","BGG no ha devuelto datos"); return n.getAttribute("value"); };
 async function xmlGet(path){
   const url="https://boardgamegeek.com/xmlapi2/"+path; const H=P.CapacitorHttp; const hdr={"Authorization":"Bearer "+bggToken()};

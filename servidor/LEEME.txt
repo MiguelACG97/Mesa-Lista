@@ -1,0 +1,41 @@
+MESA LISTA - SERVIDOR PARA TU ORDENADOR (Windows 10 / 11)
+
+Qué hace
+  Tu ordenador prepara las explicaciones de tus juegos con Gemini, las 24 horas, sin que el móvil
+  tenga que estar abierto. Cuando abres Mesa Lista, la app recoge lo que ya está listo.
+
+Instalar (una sola vez)
+  1. Descomprime esta carpeta en cualquier sitio de tu ordenador.
+  2. Doble clic en INSTALAR.bat. Te pedirá permiso de administrador: acepta.
+  3. Escribe tu clave de Gemini cuando te la pida (en este ordenador, no por chat).
+  4. Al terminar se abre un bloc de notas con la DIRECCIÓN y la CLAVE para la app.
+
+Conectar la app
+  En el móvil: Mesa Lista > Ajustes > "Servidor en tu ordenador". Pon la dirección y la clave y
+  pulsa "Guardar y probar". Necesitas la versión 1.0.22 o más nueva de la app.
+  - En casa, con el móvil en la misma wifi, la dirección es la IP del ordenador (por ejemplo 192.168.1.20:8787).
+  - Fuera de casa: instala Tailscale (gratis) en el ordenador y en el móvil, y usa la IP de Tailscale
+    del ordenador (empieza por 100.) con :8787.
+
+Día a día
+  - Marca favoritos en la app: se sincronizan solos y tu ordenador los prepara primero.
+  - El botón de preparar de la app pregunta al ordenador cómo va.
+  - Si el ordenador no está disponible, la app puede preparar los juegos ella sola como antes.
+
+Si algo falla
+  - Abre http://localhost:8787 en el navegador del ordenador: debe decir "servidor activo".
+  - Mira el registro: C:\MesaListaServidor\datos\servidor.log
+  - Si el móvil no llega: comprueba que están en la misma wifi y que la dirección es la correcta.
+  - Para cambiar la clave de Gemini o el plan: edita C:\MesaListaServidor\config.json
+    (como administrador) y reinicia el ordenador, o vuelve a pulsar INSTALAR.bat.
+
+Actualizar el servidor
+  Descomprime la versión nueva y vuelve a pulsar INSTALAR.bat: conserva tu configuración y tus juegos.
+
+Quitarlo
+  Doble clic en QUITAR.bat. No borra la carpeta C:\MesaListaServidor (tiene tus juegos preparados).
+
+Seguridad
+  Solo responde a quien tenga la clave. La clave de Gemini se queda en C:\MesaListaServidor\config.json,
+  que solo pueden leer los administradores. Entre el móvil y el ordenador la conexión no va cifrada
+  en la wifi de casa; con Tailscale sí va cifrada.

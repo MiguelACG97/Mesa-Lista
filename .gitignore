@@ -7,3 +7,5 @@ www/lib/
 www/version.js
 web.zip
 web.json
+servidor/config.json
+servidor/datos/
