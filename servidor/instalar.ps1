@@ -108,7 +108,8 @@ try {
     $puerto = [int]$cfg.puerto
 
     # --- solo SYSTEM y administradores pueden leer la carpeta (tiene tu clave de Gemini) ---
-    & icacls $destino /inheritance:r /grant "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" | Out-Null
+    # (identificadores universales: en Windows en español el grupo no se llama "Administrators")
+    & icacls $destino /inheritance:r /grant "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
 
     # --- cortafuegos ---
     try { Remove-NetFirewallRule -DisplayName "Mesa Lista servidor" -ErrorAction SilentlyContinue } catch { }
